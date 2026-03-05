@@ -5,27 +5,27 @@ Consumer Group 파티션 재할당 조건, 설정, 로그 확인 포인트 정�
 ## 리밸런싱 발생 조건
 - 컨슈머 인스턴스 추가
 - 컨슈머 인스턴스 제거(정상 종료/장애)
-- `session.timeout.ms` 초과(heartbeat 미수신)
-- `max.poll.interval.ms` 초과(`poll()` 호출 지연)
+- session.timeout.ms 초과(heartbeat 미수신)
+- max.poll.interval.ms 초과(poll() 호출 지연)
 - 토픽 파티션 수 변경
 
 ## 관련 설정
 
 | 설정 | 기본값 | 영향 |
 |---|---|---|
-| `session.timeout.ms` | 45000ms | heartbeat 없이 이 시간 경과 시 컨슈머 제거 |
-| `heartbeat.interval.ms` | 3000ms | heartbeat 전송 주기 |
-| `max.poll.interval.ms` | 300000ms | `poll()` 간격 초과 시 그룹 제외 |
+| session.timeout.ms | 45000ms | heartbeat 없이 이 시간 경과 시 컨슈머 제거 |
+| heartbeat.interval.ms | 3000ms | heartbeat 전송 주기 |
+| max.poll.interval.ms | 300000ms | poll() 간격 초과 시 그룹 제외 |
 
-`heartbeat.interval.ms`는 `session.timeout.ms`보다 충분히 작게 유지한다(보통 1/3 이하).
+heartbeat.interval.ms는 session.timeout.ms보다 충분히 작게 유지한다(보통 1/3 이하).
 
 ## 할당 방식 비교
 
-### Eager (`RangeAssignor`, `RoundRobinAssignor`)
+### Eager (RangeAssignor, RoundRobinAssignor)
 - 리밸런싱 시 전체 파티션 반납 후 재할당
 - 재할당 구간에 그룹 전체 처리 중단 발생
 
-### Cooperative (`CooperativeStickyAssignor`)
+### Cooperative (CooperativeStickyAssignor)
 - 이동이 필요한 파티션만 단계적으로 재할당
 - 이동 대상이 아닌 파티션은 계속 처리
 
@@ -58,7 +58,7 @@ spring:
 ```
 
 ## Eager -> Cooperative 전환 절차
-1. `CooperativeStickyAssignor`를 두 번째 assignor로 추가
+1. CooperativeStickyAssignor를 두 번째 assignor로 추가
 2. 모든 인스턴스 재시작
 3. 기존 assignor 제거 후 재시작
 
