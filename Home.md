@@ -6,14 +6,14 @@
 
 - [이 프로젝트 코드 읽기](spring-kafka-in-this-project)
 - [로컬 실행 가이드](local-dev-docker-kraft)
-- [Producer 기초](producer)
-- [Consumer 기초](consumer)
 - [ROADMAP](ROADMAP)
 - [Kafka 한 장 요약](overview)
 - [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
+- [Producer 기초](producer)
+- [Consumer 기초](consumer)
 - [키 기반 파티셔닝과 순서 보장](key-partition-ordering)
-- [컨슈머 리밸런싱](consumer-rebalancing)
 - [오프셋 커밋 전략](offset-commit-strategies)
+- [컨슈머 리밸런싱](consumer-rebalancing)
 - [심화/운영 문서](README)
 
 ## 운영/장애 대응안 정리 문서
