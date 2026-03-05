@@ -4,9 +4,14 @@
 
 ## 핵심 문서
 
+## 시작 문서
+
 - [이 프로젝트 코드 읽기](spring-kafka-in-this-project)
 - [로컬 실행 가이드](local-dev-docker-kraft)
 - [ROADMAP](ROADMAP)
+
+## 핵심 문서
+
 - [Kafka 한 장 요약](overview)
 - [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
 - [Producer 기초](producer)
