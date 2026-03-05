@@ -22,7 +22,7 @@ docker compose ps
   - advertised: 클라이언트에게 “나 여기로 접속해”라고 알려주는 주소
   - 로컬 개발에서는 보통 `advertised`를 `localhost:9092`로 둔다.
 
-## 토픽 확인/생성(선택)
+## 토픽 확인/생성
 Kafka 컨테이너에 들어가 CLI로 토픽을 볼 수 있다. (이미지는 버전에 따라 경로가 다를 수 있음)
 
 1) 컨테이너 이름 확인:
@@ -46,4 +46,3 @@ docker exec -it <컨테이너명> /opt/kafka/bin/kafka-topics.sh \
 ```bash
 docker compose down -v
 ```
-

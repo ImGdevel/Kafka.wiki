@@ -4,9 +4,9 @@ Producer는 Kafka로 메시지(레코드)를 보내는 쪽이다.
 
 ## 레코드 기본 구조
 - topic
-- key (선택)
+- key: 필요 시 사용
 - value (보통 payload)
-- headers (선택)
+- headers: 필요 시 사용
 
 ## 중요한 설정/개념
 

@@ -1,40 +1,38 @@
-# Kafka 학습 로드맵
+# Kafka 문서 로드맵
 
-이 로드맵은 Kafka를 기초부터 심화까지 단계적으로 학습하기 위한 인덱스다.
-각 문서는 현재 프로젝트(`kafka/`) 코드를 기준으로 설명한다.
+Kafka 문서 인덱스.
+각 문서는 현재 프로젝트(`kafka/`) 코드 기준으로 정리했다.
 
 ---
 
 ## 기초 (완료)
 
-> 목표: Kafka가 무엇인지, 로컬에서 띄우고, 메시지를 보내고 받는 기본 흐름을 이해한다.
+> 범위: Kafka 기본 구성, 로컬 실행, 메시지 생산/소비 흐름
 
-| 파일 | 핵심 질문 |
+| 파일 | 핵심 내용 |
 |---|---|
-| [Kafka 개요](overview) | Kafka는 왜 필요한가? |
-| [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts) | 토픽·파티션·오프셋은 무슨 관계인가? |
-| [Producer 기초](producer) | acks/retries/배치가 왜 중요한가? |
-| [Consumer 기초](consumer) | 오프셋 커밋과 전달 보장의 관계는? |
-| [로컬 실행: docker-compose(KRaft)](local-dev-docker-kraft) | Zookeeper 없이 어떻게 뜨는가? |
-| [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project) | Strategy 패턴이 왜 여기 어울리나? |
-| [키 기반 파티셔닝과 순서 보장](key-partition-ordering) | 키가 없으면 순서는 어떻게 되나? |
-| [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt) | 실패 메시지를 어떻게 보존하나? |
+| [Kafka 개요](overview) | Kafka 필요 배경 |
+| [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts) | 토픽·파티션·오프셋 관계 |
+| [Producer 기초](producer) | acks/retries/배치 설정 포인트 |
+| [Consumer 기초](consumer) | 오프셋 커밋과 전달 보장 관계 |
+| [로컬 실행: docker-compose(KRaft)](local-dev-docker-kraft) | KRaft 단일 노드 로컬 실행 구조 |
+| [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project) | Strategy 패턴 적용 지점 |
+| [키 기반 파티셔닝과 순서 보장](key-partition-ordering) | key 기반 라우팅과 순서 보장 범위 |
+| [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt) | 실패 메시지 보존(DLT) 처리 흐름 |
 
 ---
 
 ## 중급 (실습 완료)
 
-> 목표: 중복 없는 전달, 리밸런싱, 오프셋 제어, 로그 저장 원리, 직렬화를 이해한다.
+> 범위: 멱등/트랜잭션, 리밸런싱, 오프셋 제어, 로그 저장 방식, 직렬화
 
-| 파일 | 핵심 질문 | 실습 |
+| 파일 | 핵심 내용 | 실습 |
 |---|---|---|
-| [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once) | "정확히 한 번"은 어떻게 구현하나? | ✅ |
-| [컨슈머 리밸런싱](consumer-rebalancing) | 컨슈머가 죽으면 파티션은 누가 처리하나? | ✅ (CooperativeStickyAssignor) |
-| [오프셋 커밋 전략](offset-commit-strategies) | AckMode 종류와 선택 기준은? | ✅ (MANUAL_IMMEDIATE) |
-| [로그 컴팩션](log-compaction) | 무한 저장 대신 최신 상태만 유지하려면? | - |
-| [직렬화/역직렬화](serialization) | 객체를 Kafka로 어떻게 주고받나? | ✅ (JsonSerializer + MessagePayload) |
-
-학습 순서 권장: **멱등/EOS → 오프셋 커밋 전략 → 컨슈머 리밸런싱** 이후 **로그 컴팩션 → 직렬화/역직렬화**
+| [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once) | 정확히 한 번 처리의 구현 범위 | ✅ |
+| [컨슈머 리밸런싱](consumer-rebalancing) | 컨슈머 장애 시 파티션 재할당 흐름 | ✅ (CooperativeStickyAssignor) |
+| [오프셋 커밋 전략](offset-commit-strategies) | AckMode 선택 기준 | ✅ (MANUAL_IMMEDIATE) |
+| [로그 컴팩션](log-compaction) | 최신 상태 유지용 로그 컴팩션 | - |
+| [직렬화/역직렬화](serialization) | 객체 직렬화/역직렬화 방식 | ✅ (JsonSerializer + MessagePayload) |
 
 ### 중급 실습 적용 내용 요약
 
@@ -53,25 +51,25 @@
 
 ## 심화
 
-> 목표: 성능 튜닝, 고가용성 원리, Kafka 생태계(Streams·Connect)를 이해한다.
+> 범위: 성능 조정, 고가용성, Streams·Connect
 
-| 파일 | 핵심 질문 |
+| 파일 | 핵심 내용 |
 |---|---|
-| [성능 튜닝](performance-tuning) | 처리량 vs 지연 트레이드오프를 어떻게 조정하나? |
-| [복제와 ISR](replication-isr) | 브로커가 죽어도 메시지가 안 사라지는 이유는? |
-| [Kafka Streams 입문](kafka-streams-intro) | 스트림 처리를 별도 앱 없이 할 수 있나? |
-| [Kafka Connect 입문](kafka-connect-intro) | DB→Kafka→S3 파이프라인을 코드 없이 연결하려면? |
+| [성능 튜닝](performance-tuning) | 처리량/지연 트레이드오프 조정 |
+| [복제와 ISR](replication-isr) | 장애 시 메시지 보존 메커니즘 |
+| [Kafka Streams 입문](kafka-streams-intro) | 애플리케이션 내부 스트림 처리 구성 |
+| [Kafka Connect 입문](kafka-connect-intro) | DB→Kafka→S3 파이프라인 연결 방식 |
 
 ---
 
 ## 실습 시나리오
 
-> 목표: 운영·비교 관점에서 Kafka를 더 깊이 이해한다.
+> 범위: 운영 관측과 기술 선택 비교
 
-| 파일 | 핵심 질문 |
+| 파일 | 핵심 내용 |
 |---|---|
-| [Consumer Lag 모니터링](monitoring-consumer-lag) | 컨슈머가 느릴 때 어떻게 감지하나? |
-| [Redis Streams vs Kafka 비교](redis-streams-vs-kafka) | 이 프로젝트에서 어느 쪽이 더 나은가? |
+| [Consumer Lag 모니터링](monitoring-consumer-lag) | 컨슈머 지연 감지와 확인 절차 |
+| [Redis Streams vs Kafka 비교](redis-streams-vs-kafka) | Kafka/Redis Streams 선택 기준 |
 
 ---
 
