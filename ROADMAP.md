@@ -1,52 +1,107 @@
 # Kafka 학습 로드맵
 
-## 1단계: 실행 가능한 최소 흐름
-- [로컬 실행](local-dev-docker-kraft)
-- [프로젝트 코드 읽기](spring-kafka-in-this-project)
-- [Producer](producer)
-- [Consumer](consumer)
+이 로드맵은 Kafka를 기초부터 심화까지 단계적으로 학습하기 위한 인덱스다.
+각 문서는 현재 프로젝트(`kafka/`) 코드를 기준으로 설명한다.
 
-완료 기준:
-- Kafka 기동
-- `POST /api/messages` 요청 성공
-- 컨슈머 로그 확인
+---
 
-## 2단계: 전달 보장 이해
-- [핵심 개념](core-concepts)
-- [키/파티션/순서](key-partition-ordering)
-- [오프셋 커밋 전략](offset-commit-strategies)
-- [컨슈머 리밸런싱](consumer-rebalancing)
-- [에러 처리 + DLT](error-handling-ack-dlt)
-- [멱등/트랜잭션](idempotent-producer-exactly-once)
+## 기초 (완료)
 
-완료 기준:
-- 재처리/중복/유실 차이 설명 가능
-- 리밸런싱 발생 시 로그 해석 가능
+> 목표: Kafka가 무엇인지, 로컬에서 띄우고, 메시지를 보내고 받는 기본 흐름을 이해한다.
 
-## 3단계: 저장/성능/운영
-- [로그 컴팩션](log-compaction)
-- [직렬화/역직렬화](serialization)
-- [성능 튜닝](performance-tuning)
-- [복제/ISR](replication-isr)
-- [Consumer Lag 모니터링](monitoring-consumer-lag)
+| 파일 | 핵심 질문 |
+|---|---|
+| [Kafka 개요](overview) | Kafka는 왜 필요한가? |
+| [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts) | 토픽·파티션·오프셋은 무슨 관계인가? |
+| [Producer 기초](producer) | acks/retries/배치가 왜 중요한가? |
+| [Consumer 기초](consumer) | 오프셋 커밋과 전달 보장의 관계는? |
+| [로컬 실행: docker-compose(KRaft)](local-dev-docker-kraft) | Zookeeper 없이 어떻게 뜨는가? |
+| [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project) | Strategy 패턴이 왜 여기 어울리나? |
+| [키 기반 파티셔닝과 순서 보장](key-partition-ordering) | 키가 없으면 순서는 어떻게 되나? |
+| [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt) | 실패 메시지를 어떻게 보존하나? |
 
-완료 기준:
-- 주요 설정 변경 시 부작용 설명 가능
-- Lag 원인 분류 가능
+---
 
-## 4단계: 확장 구성
-- [Kafka Streams 입문](kafka-streams-intro)
-- [Kafka Connect 입문](kafka-connect-intro)
-- [Redis Streams vs Kafka](redis-streams-vs-kafka)
+## 중급 (실습 완료)
 
-완료 기준:
-- 서비스 요구사항 기준으로 도구 선택 가능
+> 목표: 중복 없는 전달, 리밸런싱, 오프셋 제어, 로그 저장 원리, 직렬화를 이해한다.
 
-## 공통 실습 명령
+| 파일 | 핵심 질문 | 실습 |
+|---|---|---|
+| [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once) | "정확히 한 번"은 어떻게 구현하나? | ✅ |
+| [컨슈머 리밸런싱](consumer-rebalancing) | 컨슈머가 죽으면 파티션은 누가 처리하나? | ✅ (CooperativeStickyAssignor) |
+| [오프셋 커밋 전략](offset-commit-strategies) | AckMode 종류와 선택 기준은? | ✅ (MANUAL_IMMEDIATE) |
+| [로그 컴팩션](log-compaction) | 무한 저장 대신 최신 상태만 유지하려면? | - |
+| [직렬화/역직렬화](serialization) | 객체를 Kafka로 어떻게 주고받나? | ✅ (JsonSerializer + MessagePayload) |
+
+학습 순서 권장: **멱등/EOS → 오프셋 커밋 전략 → 컨슈머 리밸런싱** 이후 **로그 컴팩션 → 직렬화/역직렬화**
+
+### 중급 실습 적용 내용 요약
+
+4가지 설정을 누적 적용해 동작 검증했다.
+
+| 설정 | 위치 | 결과 |
+|---|---|---|
+| `CooperativeStickyAssignor` | consumer.partition-assignment-strategy | 리밸런싱 시 Stop-the-world 최소화 |
+| `transaction-id-prefix: study-tx-` | producer | `POST /api/messages/transaction` 커밋/롤백 확인 |
+| `ack-mode: MANUAL_IMMEDIATE` | listener | `ack.acknowledge()` 명시 후 즉시 오프셋 커밋 |
+| `JsonSerializer` / `JsonDeserializer` | producer / consumer | `MessagePayload` 객체 직접 발행·소비 |
+
+**발견한 주의사항**: `transaction-id-prefix` 설정 시 일반 `send()`도 반드시 `executeInTransaction`으로 래핑해야 한다. 동일 prefix의 인스턴스 2개를 동시 실행하면 `ProducerFencedException` 발생.
+
+---
+
+## 심화
+
+> 목표: 성능 튜닝, 고가용성 원리, Kafka 생태계(Streams·Connect)를 이해한다.
+
+| 파일 | 핵심 질문 |
+|---|---|
+| [성능 튜닝](performance-tuning) | 처리량 vs 지연 트레이드오프를 어떻게 조정하나? |
+| [복제와 ISR](replication-isr) | 브로커가 죽어도 메시지가 안 사라지는 이유는? |
+| [Kafka Streams 입문](kafka-streams-intro) | 스트림 처리를 별도 앱 없이 할 수 있나? |
+| [Kafka Connect 입문](kafka-connect-intro) | DB→Kafka→S3 파이프라인을 코드 없이 연결하려면? |
+
+---
+
+## 실습 시나리오
+
+> 목표: 운영·비교 관점에서 Kafka를 더 깊이 이해한다.
+
+| 파일 | 핵심 질문 |
+|---|---|
+| [Consumer Lag 모니터링](monitoring-consumer-lag) | 컨슈머가 느릴 때 어떻게 감지하나? |
+| [Redis Streams vs Kafka 비교](redis-streams-vs-kafka) | 이 프로젝트에서 어느 쪽이 더 나은가? |
+
+---
+
+## 빠른 실습 명령
+
 ```bash
+# Kafka 기동
 docker compose up -d
-./gradlew :kafka-study:bootRun
-curl -X POST http://localhost:8080/api/messages \
+
+# 앱 빌드 후 실행 (포트 8080이 다른 앱에 점유된 경우 --server.port=8082 등 변경)
+./gradlew :kafka-study:build -x test
+java -jar kafka-study/build/libs/kafka-study-*.jar --server.port=8082
+
+# 정상 메시지 (JSON 직렬화)
+curl -X POST http://localhost:8082/api/messages \
   -H "Content-Type: application/json" \
-  -d '{"message":"hello kafka"}'
+  -d '{"message":"hello kafka","key":null}'
+
+# 실패 시나리오 (DLT로 이동)
+curl -X POST http://localhost:8082/api/messages \
+  -H "Content-Type: application/json" \
+  -d '{"message":"please fail","key":null}'
+
+# 트랜잭션 커밋
+curl -X POST http://localhost:8082/api/messages/transaction \
+  -H "Content-Type: application/json" \
+  -d '{"messages":["tx-msg1","tx-msg2"],"rollback":false}'
+
+# 트랜잭션 롤백 (소비자 로그에 메시지 없어야 함)
+curl -X POST http://localhost:8082/api/messages/transaction \
+  -H "Content-Type: application/json" \
+  -d '{"messages":["will-rollback"],"rollback":true}'
 ```
