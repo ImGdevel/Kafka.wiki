@@ -1,34 +1,48 @@
 # Key, Partition, Ordering
 
-파티션은 순서 보장의 최소 단위다.
+같은 키는 파티션 라우팅의 기준이 된다.  
+순서는 토픽 전체가 아니라 파티션 단위로 보장된다는 점이 기본이다.
 
-<br />
-## 키와 파티션
+<br>
+## key 라우팅
+
+Kafka 기본 partitioner는 key의 해시 기반으로 파티션을 정한다.  
+파티션 수가 바뀌면 같은 key도 다른 파티션으로 이동할 수 있다.
 
 ```mermaid
 flowchart LR
-  K["Key"] --> H["partitioner.hash"]
-  H --> P["Partition"]
-  P --> O["in-partition ordering"]
+  K["record key"] --> H["partitioner"]
+  H --> P["partition"]
+  P --> O["in-partition order"]
 ```
 
-<br />
-## 핵심 규칙
+<br>
+## 순서 보장 범위
 
-- 같은 key는 같은 파티션으로 갈 가능성이 높다.
-- 파티션 수 변경, 파티셔너 변경 시 매핑이 바뀔 수 있다.
-- 파티션 단위만 순서 보장이 되고 토픽 전체는 보장되지 않는다.
+- 토픽 전체 순서 보장은 보장되지 않는다.
+- 파티션 내에서는 메시지 오프셋 순서가 유지된다.
+- 같은 key가 동일 파티션에 지속적으로 할당되어야만 같은 key 기준 순서가 완성된다.
 
-<br />
-## 운영 규칙
+<br>
+## 왜 중요한가
 
-- `partitioner.class` 변경은 부하 시험 후 적용한다.
-- 키 분포 편차는 파티션 간 skew를 만든다.
-- 핫 키가 생기면 key 정책을 재정의한다.
+- 사용자별 최신 상태 계산 로직은 key 단위 순서가 깨지면 상태 역전이 생긴다.
+- 집계/카운팅은 파티션 수와 key 설계가 성능과 정확성에 동시 영향.
+- 재처리 중에도 key 기준 추적이 용이해진다.
 
-<br />
-## 확인 항목
+<br>
+## 프로젝트 반영
 
-- 동일 key 동일 파티션 동작
-- 파티션 수 변경 후 재배치 영향
-- 순서 의존 로직은 파티션 경계를 전제로 설계
+- `MessageListener` 통합 테스트에서 같은 key를 연속 전송하면 동일 partition으로 들어가는지 확인한다.
+- 운영에서 순서 의존 로직은 key 분산 정책을 먼저 문서화한다.
+
+```bash
+# 테스트 의도 예시(테스트 코드 기반)
+# - 동일 key("user-1") 전송 2건이 동일 partition/offset 순서를 갖는지 검증
+```
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/design/
+- https://kafka.apache.org/42/configuration/producer-configs/

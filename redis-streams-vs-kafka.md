@@ -1,27 +1,33 @@
 # Redis Streams vs Kafka
 
-두 시스템은 보존 모델과 처리 설계가 다르다.
+둘 다 이벤트 로그를 다루지만 운영 철학이 다르다.  
+선택 전에 보존 기간, 소비 방식, 재처리 범위를 먼저 고른다.
 
-<br />
+<br>
 ## 비교
 
 | 항목 | Redis Streams | Kafka |
 |---|---|---|
-| 보존 | 키 범위 기반 TTL | 토픽/파티션 로그 |
-| 순서 보장 | stream 단위 | 파티션 단위 |
-| 처리 모델 | 단일 소비 패턴 | 그룹 소비와 재조정 |
-| 적합 사례 | 짧은 작업 큐 | 대규모 이벤트 스트림 |
+| 저장 특성 | 메모리 + AOF/RDB | 디스크 기반 로그 중심 |
+| 다중 소비 | consumer group 지원 | consumer group + offset 정합성 |
+| 순서 보장 | stream 단위 | partition 단위 |
+| 장기 보존 | 제한적 | 강점 |
+| 재처리 | 가능 | 강점 |
 
-<br />
+<br>
 ## 선택 기준
 
-- 장기 히스토리 추적이 중요하면 Kafka.
-- 경량 이벤트 큐가 목적이면 Redis Streams.
-- 운영에서 장애 복구를 엄격히 본다면 Kafka consumer group 모델이 유리하다.
+- 장기 보존/재처리가 중요하면 Kafka
+- 초단기 대기열이 목적이면 Redis Stream
+- 이벤트를 여러 시스템에서 독립적으로 재생해야 하면 Kafka
 
-<br />
-## 도입 시 주의
+<br>
+## 운영 메모
 
-- 동일 이벤트 키를 양쪽에 동시에 쓰면 중복 정합성 규칙을 둔다.
-- 소비자 offset 관리 모델을 분리해 둔다.
-- 장기 로그는 Kafka retention 규칙으로 별도 운영한다.
+- Redis와 Kafka를 같이 쓸 때 event id/trace id를 통일해 교차 분석을 쉽게 둔다.
+- 보존 기간과 dead-letter 정책을 도메인별로 분리해 둔다.
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/design/

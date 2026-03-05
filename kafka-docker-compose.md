@@ -1,44 +1,44 @@
 # Docker Compose 운영 가이드
 
-브로커 스택을 재현 가능한 상태로 운영하기 위한 문서다.
+로컬 재현과 장애 재현에서 동일한 기준을 유지하는 용도로 관리한다.
 
-<br />
-## 기본 구성
+<br>
+## 구조
 
 ```mermaid
 flowchart LR
-  C["docker-compose.yml"] --> K["Kafka"]
-  K --> Z["Schema/보조 서비스"]
-  K --> A["Application"]
+  F["docker-compose.yml"] --> K["Kafka 1 Broker"]
+  K --> A["kafka-study app"]
+  K --> M["management/확인 포인트"]
 ```
 
-<br />
-## 실행/정지
+<br>
+## 실행 명령
 
 ```bash
 docker compose up -d
 docker compose ps
-docker compose down
+docker compose logs -f kafka
+docker compose down -v
 ```
 
-<br />
-## 체크리스트
+<br>
+## 주요 체크
 
-- compose 서비스 간 의존 순서가 안정적인지 확인한다.
-- 포트 노출 충돌 여부를 먼저 점검한다.
-- 볼륨 경로를 고정해 로컬/CI 차이를 줄인다.
+- 포트 충돌: 기본 `9092` 점유 여부
+- listener 설정: `PLAINTEXT://localhost:9092`가 앱 접근과 일치하는지
+- 토픽 생성 정책: auto create 허용 여부
+- 볼륨 유지: `down -v`는 상태 삭제를 동반
 
-<br />
-## 토픽/리소스 관리
+<br>
+## 장애 대응
 
-```bash
-docker exec -it kafka kafka-topics --bootstrap-server localhost:9092 --create --topic study-topic --partitions 3 --replication-factor 1
-docker exec -it kafka kafka-topics --bootstrap-server localhost:9092 --describe --topic study-topic
-```
+- broker 미기동: 컨테이너 재시작 상태와 환경변수 오타 확인
+- 반복 실패: 이미지/볼륨 상태 초기화로 클린 재생성
+- 앱 기동 실패: `KAFKA_ADVERTISED_LISTENERS`와 consumer 설정의 bootstrap 주소 일치 확인
 
-<br />
-## 운영 포인트
+<br>
+## 참고(공식 문서)
 
-- 임시 환경변수는 compose에 남기지 않는다.
-- 재현이 필요한 수정은 파일 단위로 커밋한다.
-- 로그는 롤링 정책이 없으면 디스크 위험이 커진다.
+- https://kafka.apache.org/42/getting-started/docker/
+- https://kafka.apache.org/42/configuration/

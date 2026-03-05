@@ -1,43 +1,69 @@
-# Offset 커밋 전략
+# 오프셋 커밋 전략
 
-오프셋 커밋은 장애 복구의 기본 동작을 결정한다.
+오프셋 커밋 위치는 중복 처리와 유실 범위를 결정한다.
 
-<br />
-## 오프셋 기준
+<br>
+## 커밋 동작
+
+`poll()`에서 읽은 범위를 언제 “완료”로 남길지 설정한다.
 
 ```mermaid
 flowchart LR
-  P["poll"] --> D["record 처리"]
-  D --> C["커밋"]
-  R["리밸런스"] --> G["커밋 미완료 구간 재처리"]
+  A["poll"] --> B["비즈니스 처리"]
+  B --> C["오프셋 커밋"]
+  D["장애/리밸런싱"] --> E["커밋 이전 위치 재조회"]
+  E --> F["재처리"]
 ```
 
-<br />
-## 자동 커밋
+<br>
+## 방식별 차이
 
-- 구현이 단순하다.
-- 처리 완료 시점과 커밋이 분리되어 있다.
-- 유실/중복 구분이 필요한 운영에서는 기본값으로 쓰지 않는다.
-
-<br />
-## 수동 커밋
-
-- 배치 단위로 처리 완료를 확인한 뒤 커밋한다.
-- 처리 실패 구간은 커밋되지 않으므로 재처리 지점이 선명해진다.
-- `commitSync`와 `commitAsync`를 혼합해 지연을 조정한다.
-
-<br />
-## 커밋 방식 비교
-
-| 방식 | 장점 | 단점 |
+| 방식 | 장점 | 보완점 |
 |---|---|---|
-| 자동 commit | 구성 단순 | 장애 동작 추적이 어려움 |
-| 수동 sync | 정확한 처리 보장 | Poll 경합으로 지연 가능 |
-| 수동 async | 처리량 유리 | 실패 콜백 분기 필요 |
+| 자동 커밋 | 설정이 단순 | 실패 처리 구간 제어가 약함 |
+| commitSync | 처리 경계 분리 | 동기 호출 비용 존재 |
+| commitAsync | 처리량 측면 유리 | 실패 처리 로직 필요 |
+| MANUAL/MANUAL_IMMEDIATE | 사용자 제어 | 운영 규칙 없으면 혼선 가능 |
 
-<br />
-## 실무 기준
+<br>
+## 프로젝트 적용 패턴
 
-- 일반 서비스는 수동 커밋을 기본으로 둔다.
-- 재처리 허용량이 낮으면 sync 우선으로 시작한다.
-- 멀티 파티션 대량 처리에서는 배치당 커밋 빈도를 로그로 관리한다.
+현재 프로젝트는 다음을 기본으로 둔다.
+
+- `listener.ack-mode: MANUAL_IMMEDIATE`
+- 메시지 처리 성공 후 `ack.acknowledge()`
+- 실패 시 예외 전파로 DLT 흐름을 유도
+
+```java
+@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")
+public void listen(ConsumerRecord<String, MessagePayload> record, Acknowledgment ack) {
+    if (record.value().message().contains("fail")) {
+        throw new IllegalStateException("실패 시뮬레이션");
+    }
+    log.info("메시지 처리 완료: {}", record.value().message());
+    ack.acknowledge();
+}
+```
+
+<br>
+## 같이 조정할 값
+
+- `max.poll.interval.ms`
+- `max.poll.records`
+- `session.timeout.ms`
+- `heartbeat.interval.ms`
+- `auto.offset.reset`
+
+<br>
+## 점검
+
+- commit 실패 패턴이 반복되면 브로커 연결/ACL/트랜잭션 상태를 함께 확인
+- 리밸런싱 직전 미커밋 레코드가 계속 쌓이면 소비 로직/배치 크기 조정 필요
+- DLT로 이동한 기록은 커밋 경계가 맞는지 함께 확인
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/configuration/consumer-configs/
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/ooo-commits.html
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/message-listener-container.html

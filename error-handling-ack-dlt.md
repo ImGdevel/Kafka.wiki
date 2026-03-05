@@ -1,59 +1,62 @@
 # 에러 처리, ACK, DLT
 
-실패를 어디서 처리했는지가 중복과 누락 여부를 만든다.
+실패 메시지를 즉시 버리는 대신, 재시도와 DLT 구간을 나눠 둔다.  
+실수로 인한 누락보다 처리 경계를 분명하게 남기는 게 이후 추적에서 유리하다.
 
-<br />
-## ACK와 커밋 동기화
+<br>
+## 처리 흐름
 
 ```mermaid
 flowchart LR
-  P["수신"] --> H["비즈니스 처리"]
-  H --> A["Ack/커밋"]
-  H --> R["오류"]
-  R --> T["재시도"]
-  T --> D["DLT"]
+  A["consume"] --> B["비즈니스 처리"]
+  B --> C["성공"] --> D["ack/commit"]
+  B --> E["실패"] --> F["재시도"]
+  F --> G["조건 만족 시 DLT publish"]
 ```
 
-<br />
-## 처리 분기
+<br>
+## 실패 분기 기준
 
-- 성공 시점에서만 오프셋 커밋을 완료한다.
-- 처리 예외는 즉시 DLT로 가지 않고, 재시도 루프를 먼저 둔다.
-- 재시도 후 실패가 계속되면 DLQ/DLT로 분기한다.
+- 성공 처리: 예외 없이 마무리된 레코드만 ACK
+- 실패 처리: 예외 유형별로 재시도 횟수/간격을 분리
+- 최종 실패: DLT 토픽에 보관 후 운영 로그와 매핑
 
-<br />
-## 재시도 정책
+<br>
+## 현재 프로젝트 구성
 
-- 즉시 재시도는 transient 에러에 사용한다.
-- 지연 재시도는 외부 서비스 이슈에서 효과적이다.
-- 동일 메시지의 최대 재시도 횟수를 둔다.
-
-<br />
-## DLT 운용
-
-| 항목 | 예시 |
-|---|---|
-| 토픽 규칙 | `study-topic.dlt` |
-| 전달 값 | 원본 payload + stack trace + 헤더 |
-| 처리 | 별도 컨슈머로 분기 후 수동 처리 |
-
-<br />
-## 예시 스니펫
+- 에러 핸들러는 `DefaultErrorHandler` + `DeadLetterPublishingRecoverer`를 사용
+- `FixedBackOff(0L, 1)`로 한 번 재시도 후 DLT 발행
+- `@KafkaListener`는 `MANUAL_IMMEDIATE`와 함께 실패 시 commit 안 함
 
 ```java
-try {
-    process(payload);
-    acknowledgment.acknowledge();
-} catch (BizRetryableException ex) {
-    throw ex; // retry
-} catch (Exception ex) {
-    template.send("study-topic.dlt", payload);
-    acknowledgment.acknowledge();
+@Bean
+CommonErrorHandler commonErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate,
+                                     @Value("${app.kafka.dlt-topic}") String dltTopic) {
+    DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
+        kafkaTemplate, (record, ex) -> new TopicPartition(dltTopic, record.partition())
+    );
+    return new DefaultErrorHandler(recoverer, new FixedBackOff(0L, 1));
 }
 ```
 
-<br />
-## 운영 체크
+<br>
+## DLT에서 확인해야 할 값
 
-- DLT 적재량 급증 시 원본 에러 유형을 먼저 집계한다.
-- 재처리 파이프라인은 원본 offset을 기준으로 idempotent 하게 설계한다.
+- 원본 토픽, 파티션, 오프셋
+- 예외 메시지
+- 재시도 횟수
+- record header의 dlt 메타데이터
+
+<br>
+## 운영 체크리스트
+
+- DLT 적재량이 급증하면 공통 예외가 없는지 확인
+- DLT 처리 지연이 쌓이면 소비 병목 경로 분리
+- DLT 로그에서 `kafka_dlt-original-*` 헤더가 비어 있지 않은지 점검
+
+<br>
+## 참고(공식 문서)
+
+- https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html
+- https://docs.spring.io/spring-kafka/reference/retrytopic.html
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/ooo-commits.html

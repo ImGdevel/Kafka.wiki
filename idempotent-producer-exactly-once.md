@@ -1,42 +1,63 @@
 # Idempotent Producer와 Exactly-once
 
-중복 요청에서 같은 파티션의 중복 기록을 줄이는 장치가 idempotence다.
+재시도에서 중복 append를 줄이는 장치와, 소비부터 처리까지 한 경계로 묶는 범위를 구분해서 이해한다.
 
-<br />
-## 동작 형태
+<br>
+## Idempotence
+
+`enable.idempotence=true`는 producer 재시도 중 반복 기록을 최소화한다.  
+동일 세션에서 같은 메시지의 중복 append 가능성을 낮춘다.
+
+<br>
+## Exactly-once 범위
+
+완전한 exactly-once는 처리 파트너가 늘어날수록 범위가 좁아진다.
+
+- Producer 레벨의 멱등성: producer 내부 중복 최소화
+- Consumer와 DB 처리 결합: consumer offset commit까지 묶인 설계 필요
+- 외부 시스템까지 포함: 트랜잭션 경계 설계 추가
+
+<br>
+## EOS 동작
 
 ```mermaid
 flowchart LR
-  S["Producer"] --> P["PID + sequence"]
-  P --> B["Broker dedupe"]
-  B --> L["최종 append"]
+  A["consume"] --> B["business"] --> C["producer in tx send"]
+  C --> D["consume ack + commit"]
+  D --> E["transactional commit"]
 ```
 
-<br />
-## Idempotent Producer
+<br>
+## 프로젝트 기준 사실
 
-- `enable.idempotence=true`에서 동작한다.
-- 동일 Producer PID 기준 요청 중복을 거른다.
-- `acks=all`과 함께 쓰면 안전성이 올라간다.
+- `transaction-id-prefix: study-tx-`
+- 트랜잭션 수행 API: `kafkaTemplate.executeInTransaction(...)`
+- 실패 요청은 롤백 처리되어 실서비스에서 “커밋되지 않은 메시지”를 남기지 않음
+- 동일 `transaction-id-prefix`를 가진 다중 인스턴스는 Producer fencing 영향 존재
 
-<br />
-## Exactly-once 범위
+```java
+kafkaTemplate.executeInTransaction(ops -> {
+    for (String msg : request.messages()) {
+        ops.send(topic, new MessagePayload(msg));
+    }
+    if (request.rollback()) {
+        throw new RuntimeException("트랜잭션 롤백 시뮬레이션");
+    }
+    return null;
+});
+```
 
-- Producer 전송 자체는 EOS가 아니다.
-- 컨슈머 커밋과 외부 저장소 조합이 있어야 논리적 EOS가 완성된다.
-- 트랜잭션은 처리 경로가 명확한 서비스에서만 적용한다.
+<br>
+## 설정 기준
 
-<br />
-## EOS 구성 요소
+- `acks=all`
+- `enable.idempotence=true`
+- `max.in.flight.requests.per.connection=5`(중복 순서 영향 축소용)
+- `isolation.level=read_committed`(컨슈머에서 abort 메시지 제외)
 
-| 요소 | 역할 |
-|---|---|
-| Idempotence | 전송 중복 억제 |
-| Transaction | 프로듀서-소비자 원자성 연동 |
-| 중복 처리 방지 | DB/Mongo 기준 upsert 또는 키 멱등 처리 |
+<br>
+## 참고(공식 문서)
 
-<br />
-## 운영 체크
-
-- EOS는 성능 비용이 크다.
-- 우선 중복 처리 가능성만 제거하고, 필요 시 점진적으로 EOS로 확장한다.
+- https://kafka.apache.org/42/operations/transaction-protocol/
+- https://kafka.apache.org/42/configuration/producer-configs/
+- https://docs.spring.io/spring-kafka/reference/kafka/exactly-once.html

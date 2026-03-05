@@ -1,42 +1,51 @@
 # 성능 튜닝
 
-처리량과 지연은 같은 수치에서 동시에 최적화되지 않는다.
+처리는 producer, broker, consumer를 같이 본다.  
+한쪽 설정만 변경해도 전체 체인이 영향을 받기 때문이다.
 
-<br />
-## 병목 구분
+<br>
+## 점검 순서
 
 ```mermaid
 flowchart LR
-  P["Producer"] --> N["네트워크"]
-  N --> B["Broker"]
-  B --> C["Consumer"]
-  B --> S["스토리지"]
+  A["지표 수집"] --> B["Producer 병목 분석"]
+  B --> C["Consumer 병목 분석"]
+  C --> D["Broker 병목 분석"]
+  D --> E["설정 1개씩 변경"]
+  E --> F["재측정"]
 ```
 
-<br />
-## Producer 튜닝
+<br>
+## Producer 관점
 
-- `linger.ms`를 올리면 요청 횟수가 줄고 지연이 증가한다.
-- `batch.size`는 적정 배치량을 만든다.
-- 압축 사용은 네트워크 절약, CPU 상승으로 트레이드오프가 생긴다.
+- `linger.ms` 과 `batch.size`로 처리량/지연 균형
+- `compression.type`은 네트워크 비용 절감 효과 확인
+- `acks`와 재시도는 안정성 우선도와 직접 연결
 
-<br />
-## Consumer 튜닝
+<br>
+## Consumer 관점
 
-- `max.poll.records`를 통해 처리 폭을 맞춘다.
-- `fetch.max.wait.ms`는 응답 지연과 호출 횟수를 조정한다.
-- 외부 의존 처리 시간은 lag에 직접 반영된다.
+- `max.poll.records`는 한 번에 처리할 양을 제한한다.
+- `max.poll.interval.ms`는 처리 루프와 외부 API 호출 시간과 맞춰야 한다.
+- `Consumer lag`를 기준으로 병렬 처리와 키 분포를 조정한다.
 
-<br />
-## Broker 튜닝
+<br>
+## Broker 관점
 
-- 파티션 수를 늘리면 병렬성은 늘지만 파티션 수를 과도하게 키우면 오버헤드가 증가한다.
-- 복제 수와 disk throughput는 대용량 처리에서 병목이 된다.
-- `num.replica.fetchers`는 follower 처리량에 영향 준다.
+- partition 수와 replica 수가 처리량과 복구시간에 직접 영향
+- ISR 변동은 내부 I/O와 브로커 네트워크 부담을 가늠한다.
+- 로그/세그먼트 압축 이력은 오래된 로그가 쌓였는지 확인한다.
 
-<br />
-## 점검 방법
+<br>
+## 실무 적용 규칙
 
-- 변경은 한 항목씩 적용한다.
-- 변화 전후 lag, CPU, throughput를 함께 비교한다.
-- 임계치 넘김이 반복되면 설정 재조정 후 테스트한다.
+- 동시에 1~2개 설정만 바꾼다.
+- 변경 전/후 로그를 비교해 가설을 검증한다.
+- 지표 반응이 없으면 설정 원점으로 되돌리고 다른 축을 바꿔 본다.
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/operations/monitoring/
+- https://kafka.apache.org/42/configuration/producer-configs/
+- https://kafka.apache.org/42/configuration/consumer-configs/

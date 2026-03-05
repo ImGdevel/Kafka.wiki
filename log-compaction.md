@@ -1,33 +1,39 @@
 # Log Compaction
 
-키 기준 최신 상태를 남기고 오래된 갱신분을 정리한다.
+주요 키의 최신 상태만 유지하고 과거 변경분은 정리하는 정책이다.
 
-<br />
-## 동작 원리
+<br>
+## 동작 방식
 
 ```mermaid
 flowchart LR
-  R["모든 레코드"] --> C["동일 key 정합성"]
-  C --> K["키 최신값만 유지"]
+  A["append log"] --> B["같은 key 병합"]
+  B --> C["최신 레코드 보존"]
+  C --> D["과거 값 정리"]
 ```
 
-<br />
-## 설정
+<br>
+## 설정 포인트
 
-- `cleanup.policy=compact`로 토픽 정책을 지정한다.
-- tombstone 메시지는 삭제 의도를 가진 key/value 조합이다.
-- `min.cleanable.dirty.ratio`로 compaction 시작 임계치를 조정한다.
+- `cleanup.policy=compact`
+- key가 없는 메시지는 tombstone 처리로 삭제 의도 전달
+- `min.cleanable.dirty.ratio` 조정은 정리 주기에 영향
 
-<br />
-## 영향
+<br>
+## 사용 시점
 
-- 최신 상태 조회 성능이 좋아진다.
-- 과거 전체 이력은 별도 보존 수단이 필요하다.
-- 삭제 반영은 일정 시간 지연이 있다.
+- 현재 상태를 키 기준으로 조회해야 하는 토픽
+- 변경 이력보다 “현재 상태”가 중요할 때
+- 대량 이벤트에서 중복 갱신이 자주 발생할 때
 
-<br />
+<br>
 ## 운영 체크
 
-- 업데이트가 많은 토픽은 세그먼트 크기와 정리 주기를 조정한다.
-- key 스키마 변경은 compaction 동작 테스트와 함께 진행한다.
-- 모니터링에서 compact 전후 용량 변화를 같이 본다.
+- stateful 토픽은 key 설계가 잘못되면 오히려 폭증한다.
+- compaction이 느리면 segment 크기와 디스크 I/O를 함께 본다.
+- tombstone 보존시간(`delete.retention.ms`)을 함께 관리한다.
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/design/

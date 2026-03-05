@@ -1,37 +1,43 @@
 # 복제와 ISR
 
-안정적인 쓰기/읽기를 위해 리더와 ISR 동작을 관리한다.
+복제는 가용성과 데이터 보존의 기본 장치다.  
+ISR은 leader 동기 상태를 빠르게 판단하는 기준점이다.
 
-<br />
-## 기본 구성
+<br>
+## 구성
 
 ```mermaid
 flowchart LR
-  L["Leader"] --> F1["Follower 1"]
-  L --> F2["Follower 2"]
-  F1 --> A["ISR 상태"]
-  F2 --> A
+  L["Leader"] --> F1["Follower 0"]
+  L --> F2["Follower 1"]
+  F1 --> I["ISR 집합"]
+  F2 --> I
 ```
 
-<br />
-## 핵심 설정
+<br>
+## 핵심 포인트
 
-| 설정 | 기본값 | 역할 |
-|---|---|---|
-| min.insync.replicas | 1 | 쓰기 시 동기 ISR 최소 수 |
-| replica.lag.time.max.ms | 10000 | follower lag 허용 시간 |
-| offsets.topic.replication.factor | 3 | 오프셋 토픽 복제 수준 |
+- leader가 쓰기 확정의 기준이다.
+- follower는 leader 로그를 복제해 장애 복구를 준비한다.
+- ISR에서 이탈한 replica는 가용성 판단에 직접 반영된다.
 
-<br />
-## 장애 동작
+<br>
+## 설정 연동
 
-- 리더 장애 시 ISR에서 새 리더가 선출된다.
-- 동기 복제 조건을 못 맞추면 쓰기 오류가 발생한다.
-- follower 지연이 누적되면 ISR 축소가 관측된다.
+`acks`와 `min.insync.replicas`는 함께 봐야 한다.
 
-<br />
-## 운영 체크
+- `acks=all`, `min.insync.replicas=2`: 더 높은 안정성, 느린 리더 승인
+- `acks=1`, `min.insync.replicas=1`: 가용성 우선, 유실 허용 범위 확대
 
-- 브로커 간 RTT와 디스크 I/O 변동을 함께 본다.
-- ISR 변동이 잦으면 리더/네트워크 동선을 먼저 분리한다.
-- 토픽별 복제수는 처리량과 가용성의 절충으로 고정한다.
+<br>
+## 운영 대응
+
+- ISR 감소 반복은 follower 디스크/네트워크 이슈부터 점검
+- leader 변경 빈도가 높으면 브로커 자원 병목 또는 네트워크 경향을 확인
+- 로컬처럼 replica 수가 낮은 환경에서는 장애 전파 범위를 명확히 기록
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/design/
+- https://kafka.apache.org/42/configuration/producer-configs/

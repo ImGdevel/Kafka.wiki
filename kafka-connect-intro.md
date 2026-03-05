@@ -1,35 +1,42 @@
 # Kafka Connect
 
-Kafka와 외부 시스템을 플러그인으로 연결하는 실행 경로다.
+시스템 간 데이터 이동을 반복적인 배치 작업이 아닌 상시 파이프라인으로 둔다.
 
-<br />
+<br>
 ## 구성
 
 ```mermaid
 flowchart LR
-  Src["Source Connector"] --> Topic["Kafka Topic"]
-  Topic --> Snk["Sink Connector"]
-  Snk --> System["DB / Search / API"]
+  S["Source Connector"] --> K["Kafka Topic"]
+  K --> T["Transform"]
+  T --> C["Sink Connector"]
 ```
 
-<br />
-## 설정 포인트
+<br>
+## 핵심 개념
 
-- Source/Sink는 별도 커넥터 타입으로 관리한다.
-- `connector.class`, `topics`, `tasks.max`를 먼저 고정한다.
-- 변환이 필요하면 `transforms`를 명시한다.
+- Source Connector: 외부에서 Kafka로 적재
+- Sink Connector: Kafka를 다른 시스템으로 전달
+- Converter: 데이터 직렬화/역직렬화 포맷 담당
+- Task: 커넥터 인스턴스의 실제 동작 단위
 
-<br />
-## 동작 점검
+<br>
+## 주요 설정
 
-- 커넥터 상태는 RUNNING/FAILED를 먼저 본다.
-- 오류 건수는 별도 알람 규칙으로 분리한다.
-- 오프셋 기반 상태를 유지해 재시작 시 재처리를 점검한다.
+- `connector.class`
+- `tasks.max`
+- `topics` 또는 `topics.regex`
+- `consumer/group.id`, `producer/acks`(커넥터 내부 사용 시)
+- `errors.tolerance`, `errors.log.enable`
 
-<br />
-## 테스트 명령
+<br>
+## 운영 확인 포인트
 
-```bash
-curl -s http://localhost:8083/connectors
-curl -s -X PUT -H "Content-Type: application/json" --data @connector.json http://localhost:8083/connectors/my-conn/config
-```
+- distributed 모드일수록 worker 수와 task 할당 상태를 함께 점검
+- connector 상태가 `FAILED`로 오래 붙어 있으면 전환 규칙과 offset 이동을 점검
+- 재시작 시 데이터 중복 적재 경로를 중복 방지 기준과 함께 기록
+
+<br>
+## 참고(공식 문서)
+
+- https://kafka.apache.org/42/kafka-connect/user-guide/
