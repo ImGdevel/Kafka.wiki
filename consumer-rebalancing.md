@@ -2,7 +2,8 @@
 
 컨슈머 리밸런싱은 Consumer Group 내 파티션 소유권을 다시 배분하는 과정이다.
 
-<br/>
+<br />
+
 ## 리밸런싱 발생 조건
 - 컨슈머 인스턴스 추가
 - 컨슈머 인스턴스 제거(정상 종료/장애)
@@ -10,7 +11,8 @@
 - max.poll.interval.ms 초과(poll() 호출 지연)
 - 토픽 파티션 수 변경
 
-<br/>
+<br />
+
 ## 관련 설정
 
 | 설정 | 기본값 | 영향 |
@@ -21,7 +23,8 @@
 
 heartbeat.interval.ms는 session.timeout.ms보다 충분히 작게 유지한다(보통 1/3 이하).
 
-<br/>
+<br />
+
 ## 할당 방식 비교
 
 ### Eager (RangeAssignor, RoundRobinAssignor)
@@ -49,7 +52,8 @@ flowchart LR
   class CK primary;
 ```
 
-<br/>
+<br />
+
 ## CooperativeStickyAssignor 설정
 
 ```yaml
@@ -61,7 +65,8 @@ spring:
         - org.apache.kafka.clients.consumer.CooperativeStickyAssignor
 ```
 
-<br/>
+<br />
+
 ## Eager -> Cooperative 전환 절차
 1. CooperativeStickyAssignor를 두 번째 assignor로 추가
 2. 모든 인스턴스 재시작
@@ -69,7 +74,8 @@ spring:
 
 혼합 상태(Eager/Cooperative 동시 운영)를 길게 유지하지 않는다.
 
-<br/>
+<br />
+
 ## 로그 관찰
 
 ### 컨슈머 2개 실행
@@ -96,7 +102,8 @@ INFO  Partitions revoked: [study-topic-0, study-topic-1]
 INFO  Assigned partitions: [study-topic-0, study-topic-1, study-topic-2]
 ```
 
-<br/>
+<br />
+
 ## 리밸런싱 중 발행 확인
 
 ```bash
@@ -110,7 +117,8 @@ wait
 
 지연 확인 문서: [Consumer Lag 모니터링](monitoring-consumer-lag)
 
-<br/>
+<br />
+
 ## 커밋 타이밍
 
 리밸런싱 직전 커밋되지 않은 메시지는 새 컨슈머에서 재처리될 수 있다.
@@ -128,7 +136,8 @@ public void listen(String message, Acknowledgment ack,
 }
 ```
 
-<br/>
+<br />
+
 ## Eager VS Cooperative
 
 | 항목 | Eager | Cooperative |
