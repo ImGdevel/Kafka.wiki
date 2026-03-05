@@ -26,6 +26,11 @@ flowchart LR
   T --> PT["Partition 0,1,2..."]
   PT --> C["Consumer Group"]
   PT --> K["Kafka Broker Storage"]
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
+  classDef surface fill:#e5e7eb,stroke:#9ca3af,color:#1f2937;
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
+  class P,T,PT,C surface;
+  class K accent;
 ```
 
 ## “공부할 때 꼭 잡아야 하는 질문”

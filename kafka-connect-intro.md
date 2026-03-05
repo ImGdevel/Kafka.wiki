@@ -16,6 +16,12 @@ flowchart LR
   K --> S1["S3 / Elasticsearch"]
   K --> S2["BigQuery / HDFS"]
   K --> S3["JDBC / Redis"]
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
+  classDef surface fill:#e5e7eb,stroke:#9ca3af,color:#1f2937;
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
+  class A,B,C surface;
+  class K primary;
+  class S1,S2,S3 accent;
 ```
 
 **직접 프로듀서/컨슈머 코드를 짜는 것과의 차이:**
@@ -162,6 +168,12 @@ Debezium은 DB의 변경 로그(MySQL binlog, PostgreSQL WAL)를 읽어 Kafka에
 flowchart LR
   M["MySQL binlog"] --> D["Debezium Source Connector"]
   D --> T["Kafka Topic: orders.insert / orders.update / orders.delete"]
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
+  classDef surface fill:#e5e7eb,stroke:#9ca3af,color:#1f2937;
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
+  class M surface;
+  class D primary;
+  class T accent;
 ```
 
 INSERT/UPDATE/DELETE 이벤트가 각각 토픽으로 발행된다.
