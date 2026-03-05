@@ -20,7 +20,7 @@
 - [11. 오프셋 커밋 전략](Study/11-offset-commit-strategies.md)
 - [12~19. 심화/운영 문서](Study/README.md)
 
-## 운영/문제 대응
+## 운영/장애 대응에서 자주 참고할 문서
 
 - [08. 오프셋 커밋/재처리 + 에러 핸들링(DLT)](Study/08-error-handling-ack-dlt.md)
 - [14. 성능 튜닝](Study/14-performance-tuning.md)
