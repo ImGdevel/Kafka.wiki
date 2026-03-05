@@ -1,147 +1,144 @@
 # 컨슈머 리밸런싱
 
-컨슈머 리밸런싱은 Consumer Group 내 파티션 소유권을 다시 배분하는 과정이다.
+Consumer Group 내 파티션 소유권이 바뀌는 순간을 정리한 기록이다.
 
-<br />
+브로커가 파티션 배정도를 다시 정하는 동안에는 동일 토픽의 메시지 처리 흐름이 순간적으로 끊기거나 재처리 구간이 생긴다.
 
-## 리밸런싱 발생 조건
-- 컨슈머 인스턴스 추가
-- 컨슈머 인스턴스 제거(정상 종료/장애)
-- session.timeout.ms 초과(heartbeat 미수신)
-- max.poll.interval.ms 초과(poll() 호출 지연)
-- 토픽 파티션 수 변경
+<br>
 
-<br />
+## 【리밸런싱이 시작되는 시점】
 
-## 관련 설정
+리밸런싱은 대개 아래 조건에서 시작된다.
 
-| 설정 | 기본값 | 영향 |
-|---|---|---|
-| session.timeout.ms | 45000ms | heartbeat 없이 이 시간 경과 시 컨슈머 제거 |
-| heartbeat.interval.ms | 3000ms | heartbeat 전송 주기 |
-| max.poll.interval.ms | 300000ms | poll() 간격 초과 시 그룹 제외 |
+`session.timeout.ms` 내에 하트비트를 못 받으면 브로커가 멤버를 죽은 것으로 보고 제외한다.
+`heartbeat.interval.ms`는 이 사이클을 유지하기 위한 신호 주기다.  
+`max.poll.interval.ms`를 넘겨 poll 주기가 늦어지면 멤버가 반납 대상이 된다.
 
-heartbeat.interval.ms는 session.timeout.ms보다 충분히 작게 유지한다(보통 1/3 이하).
+이 셋이 핵심 트리거다.
 
-<br />
+- 컨슈머가 추가되거나 제거될 때
+- 같은 그룹의 멤버가 장애로 종료되었을 때
+- 토픽 파티션 수가 바뀔 때
+- 긴 작업 때문에 poll 주기가 길어질 때
 
-## 할당 방식 비교
+```mermaid
+flowchart TD
+  A[컨슈머 처리 중]
+  A --> B{조건 변화 감지}
+  B -->|멤버 변경/파티션 변경| C[리밸런싱 시작]
+  B -->|poll 지연 초과| C
+  C --> D{할당 방식}
+  D -->|Eager| E[파티션 일괄 반납]
+  D -->|Cooperative| F[변경 대상만 부분 반납]
+  E --> G[전체 재할당 + 잠시 정지]
+  F --> H[필요 분만 이동 후 계속 소비]
+```
 
-### Eager (RangeAssignor, RoundRobinAssignor)
-- 리밸런싱 시 전체 파티션 반납 후 재할당
-- 재할당 구간에 그룹 전체 처리 중단 발생
+<br>
 
-### Cooperative (CooperativeStickyAssignor)
-- 이동이 필요한 파티션만 단계적으로 재할당
-- 이동 대상이 아닌 파티션은 계속 처리
+## 【트리거별 핵심 설정】
+
+| 설정 | 기본 동작 |
+|---|---|
+| `session.timeout.ms` | 하트비트를 받지 못한 기간이 지나면 멤버 제거 대상이 된다 |
+| `heartbeat.interval.ms` | 하트비트 전송 간격 |
+| `max.poll.interval.ms` | poll 호출 간격이 이 값을 넘으면 리밸런싱 대상이 된다 |
+| `max.poll.records` | 한 번에 꺼내는 레코드 수, poll 처리 시간을 조정할 때 사용 |
+| `partition.assignment.strategy` | 기본 Eager 방식 외에 CooperativeStickyAssignor로 교체 가능 |
+
+공식 권장으로 `heartbeat.interval.ms`는 `session.timeout.ms`의 1/3보다 작게 두는 편이 안전하다.
+
+`group.instance.id`를 고정하면 불필요한 멤버 이탈을 줄일 수 있지만, 브로커/클라이언트 버전에 따라 동작 범위가 다르다.
+프로젝트에서 지금은 동적 멤버 방식이라 테스트 단에서 재할당 타이밍을 먼저 본다.
+
+<br>
+
+## 【Eager와 Cooperative 동작 차이】
+
+Eager는 리밸런스 시 기존 할당을 크게 반납하고 다시 배정한다.  
+Cooperative는 이동이 필요한 파티션만 정리하면서 단계적으로 반납한다.
 
 ```mermaid
 flowchart LR
-  ES["Eager 시작"] --> ER["전체 파티션 반납"]
-  ER --> EA["전체 재할당"]
-
-  CS["Cooperative 시작"] --> CM["이동 대상 파티션만 선택"]
-  CM --> CA["부분 재할당"]
-  CM --> CK["이동 없는 파티션은 처리 지속"]
-
-  classDef primary fill:#1f2937,stroke:#1f2937,color:#e5e7eb;
-  classDef surface fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
-  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
-  class ES,ER,EA surface;
-  class CS,CM,CA accent;
-  class CK primary;
+  subgraph Eager
+    A1[컨슈머 A: P0, P1]
+    B1[컨슈머 B: P2]
+    A1 --> R1[전체 철회]
+    B1 --> R1
+    R1 --> A2[재배정 후 새 파티션]
+  end
+  subgraph Cooperative
+    A2b[컨슈머 A: P0, P1]
+    B2b[컨슈머 B: P2]
+    A2b --> R2[변경 필요분만 철회]
+    B2b --> R2
+    R2 --> A3[가능한 파티션 계속 소비]
+  end
 ```
 
-<br />
+운영 기준은 단순함보다 안정성이 먼저다. 파티션 수가 많은 구조일수록 Cooperative 쪽에서 재처리 구간이 덜 흔들린다.
 
-## CooperativeStickyAssignor 설정
+<br>
 
-```yaml
-spring:
-  kafka:
-    consumer:
-      group-id: study-group
-      partition-assignment-strategy:
-        - org.apache.kafka.clients.consumer.CooperativeStickyAssignor
-```
+## 【이 프로젝트에서의 리밸런싱 설정】
 
-<br />
+현재 설정은 CooperativeStickyAssignor를 사용한다.  
+적용 위치:
+- [application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
 
-## Eager -> Cooperative 전환 절차
-1. CooperativeStickyAssignor를 두 번째 assignor로 추가
-2. 모든 인스턴스 재시작
-3. 기존 assignor 제거 후 재시작
+현재 코드의 리스너는 수동 커밋으로 처리한다.  
+적용 위치:
+- [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
 
-혼합 상태(Eager/Cooperative 동시 운영)를 길게 유지하지 않는다.
+에러 처리 설정은 DLT 경로와 연결되어 있어, 리밸런싱 중 실패 메시지 정리와 함께 재처리를 확인할 수 있다.  
+적용 위치:
+- [KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java)
 
-<br />
+<br>
 
-## 로그 관찰
+## 【리밸런싱 직전/직후가 흔들리는 포인트】
 
-### 컨슈머 2개 실행
+- `onPartitionsRevoked`/`onPartitionsLost`에서 처리중인 작업 정리, 캐시 정리
+- 커밋 시점을 끝쪽으로 밀어두면 동일 메시지 재처리가 발생할 수 있다
+- 커밋이 먼저면 메시지 유실이 생길 수 있다
 
-```bash
-# 터미널 1
-./gradlew :kafka-study:bootRun
+이 동작은 다음 두 지점에서 확인이 명확하다.
 
-# 터미널 2
-SERVER_PORT=8081 ./gradlew :kafka-study:bootRun
-```
+- 리스너 어노테이션 계열의 리밸런스 콜백 지원 (`ConsumerAwareRebalanceListener`, `onPartitionsRevoked`, `onPartitionsAssigned`)
+- Spring Kafka 에러 처리 체인에서 `Acknowledgment` 기반 manual commit와 DLT 핸들러의 역할 분리
 
-### 파티션 배정 로그 예시
+<br>
 
-```text
-INFO  Assigned partitions: [study-topic-0, study-topic-1]
-INFO  Assigned partitions: [study-topic-2]
-```
+## 【운영 점검 명령 정리】
 
-### 한 인스턴스 종료 후 로그 예시
+리밸런싱 시점과 파티션 상태를 바로 확인한다.
 
-```text
-INFO  Partitions revoked: [study-topic-0, study-topic-1]
-INFO  Assigned partitions: [study-topic-0, study-topic-1, study-topic-2]
-```
+- `kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --describe`
+- `kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --members`
+- 필요하면 `--state` 옵션으로 그룹 상태를 함께 본다
 
-<br />
+로그는 아래를 함께 본다.
 
-## 리밸런싱 중 발행 확인
+- `Partitions revoked` 또는 `Partitions assigned` 메시지
+- 리스너에서 `Consumed message` 로그와 offset 이동 추적 로그
+- DLT 전송 로그가 있으면 실패 분기의 분기점 확인
 
-```bash
-for i in {1..10}; do
-  curl -s -X POST http://localhost:8080/api/messages \
-    -H "Content-Type: application/json" \
-    -d "{\"message\":\"msg-$i\"}" &
-done
-wait
-```
+<br>
 
-지연 확인 문서: [Consumer Lag 모니터링](monitoring-consumer-lag)
+## 【오프셋 커밋과 장애 처리의 연결】
 
-<br />
+리밸런싱 자체는 오류가 아니고, “커밋 이전에 어느 시점까지 처리했는지”를 추적하기 어렵게 만드는 구간이다.
 
-## 커밋 타이밍
+- 처리 전에 커밋: 중복은 줄지만 유실 가능성이 생긴다
+- 처리 후 커밋: 재처리 가능성이 생기지만 유실을 덜 만든다
+- 중복은 로그, 트랜잭션, Idempotent 경로로 흡수한다
 
-리밸런싱 직전 커밋되지 않은 메시지는 새 컨슈머에서 재처리될 수 있다.
+재시도/DLT까지 함께 쓰는 이유도 이 구간 때문이다.
+관련 정리 문서는 [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)에서 이어진다.
 
-```java
-@KafkaListener(topics = "${app.kafka.topic}")
-public void listen(String message, Acknowledgment ack,
-                   @Header(KafkaHeaders.RECEIVED_PARTITION) int partition) {
-    try {
-        processMessage(message);
-        ack.acknowledge();
-    } catch (Exception e) {
-        log.error("처리 실패 partition={}: {}", partition, message);
-    }
-}
-```
-
-<br />
-
-## Eager VS Cooperative
-
-| 항목 | Eager | Cooperative |
-|---|---|---|
-| 재할당 방식 | 전체 반납 후 재할당 | 이동 파티션만 재할당 |
-| 처리 중단 범위 | 그룹 전체 | 이동 파티션 중심 |
-| 설정 | 기본 제공 assignor 사용 | assignor 명시 필요 |
+## Refrence
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/rebalance-listeners.html
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/listener-annotation-support.html
+- https://kafka.apache.org/41/generated/consumer_config.html
+- https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol
+- https://assu10.github.io/2023/03/12/kafka-consumer-rebalance/
