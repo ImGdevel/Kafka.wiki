@@ -1,18 +1,15 @@
-# Kafka docker-compose 기동 실패
+# docker compose 기동 실패
 
 ## 증상
-- `docker compose up -d` 실행 시 Kafka 이미지 풀링 실패
-- 에러: `docker.io/bitnami/kafka:* not found`
+- `docker compose up -d` 실패
+- 이미지 태그 pull 오류
 
 ## 원인
-- 사용한 `bitnami/kafka` 이미지 태그가 Docker Hub에 존재하지 않음
+- 존재하지 않는 Kafka 이미지 태그 사용
 
-## 해결
-- 이미지 교체: `apache/kafka:3.7.0`
-- KRaft 모드 환경변수로 재구성하여 ZooKeeper 요구 제거
+## 조치
+- [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에서 이미지 태그 교정
+- 컨테이너 재기동 후 브로커 상태 확인
 
-## 확인 결과
-- 브로커 정상 기동 (KRaft)
-- 메시지 전송/수신 성공
-  - 요청: `POST /api/messages`
-  - 로그: `Consumed message: docker compose test`
+## 확인
+- 앱 기동 후 메시지 발행/소비 정상 동작
