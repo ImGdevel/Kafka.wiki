@@ -1,4 +1,4 @@
-# 05. 로컬 실행: docker-compose(KRaft)
+# 로컬 실행: docker-compose(KRaft)
 
 이 프로젝트는 ZooKeeper 없이 **KRaft 모드**로 Kafka를 띄운다. 설정은 `docker-compose.yml`에 있다.
 

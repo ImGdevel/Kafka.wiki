@@ -1,4 +1,4 @@
-# 15. 복제와 ISR
+# 복제와 ISR
 
 목표: 브로커 장애가 나도 메시지가 사라지지 않는 원리(복제/ISR)를 이해한다. 로컬 단일 브로커 환경의 한계를 인지하고 개념 중심으로 학습한다.
 
@@ -136,7 +136,7 @@ new NewTopic(topic, 3, (short) 1)  // replication.factor=1
 | `OfflinePartitionsCount` | 리더가 없는 파티션 수. 0이어야 정상 |
 | `ActiveControllerCount` | 클러스터의 활성 컨트롤러 수. 1이어야 정상 |
 
-> 이 지표들은 [18. Consumer Lag 모니터링](18-monitoring-consumer-lag.md)에서 모니터링 설정과 함께 다룬다.
+> 이 지표들은 [Consumer Lag 모니터링](monitoring-consumer-lag.md)에서 모니터링 설정과 함께 다룬다.
 
 ---
 

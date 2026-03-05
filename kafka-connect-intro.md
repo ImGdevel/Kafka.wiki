@@ -1,4 +1,4 @@
-# 17. Kafka Connect 입문
+# Kafka Connect 입문
 
 목표: 코드 없이 외부 시스템과 Kafka를 연결하는 Kafka Connect의 역할을 이해하고, FileStream Source Connector로 로컬 파일을 Kafka 토픽으로 읽어오는 실습을 한다.
 

@@ -1,4 +1,4 @@
-# 10. 컨슈머 리밸런싱
+# 컨슈머 리밸런싱
 
 목표: 리밸런싱이 언제 어떻게 발생하는지 이해하고, Cooperative 방식으로 Stop-the-world를 최소화한다.
 
@@ -121,7 +121,7 @@ done
 wait
 ```
 
-> Consumer Lag 모니터링 방법은 [18. Consumer Lag 모니터링](18-monitoring-consumer-lag.md)에서 다룬다.
+> Consumer Lag 모니터링 방법은 [Consumer Lag 모니터링](monitoring-consumer-lag.md)에서 다룬다.
 
 ---
 

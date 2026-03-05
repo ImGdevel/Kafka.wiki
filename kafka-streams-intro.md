@@ -1,4 +1,4 @@
-# 16. Kafka Streams 입문
+# Kafka Streams 입문
 
 목표: 별도 스트림 처리 프레임워크(Spark, Flink) 없이 Kafka 내에서 실시간 데이터 처리를 구현하는 방법을 이해한다. 이 프로젝트에 `kafka-streams-study` 모듈을 추가해 Word Count 예제를 직접 실행한다.
 
@@ -209,4 +209,4 @@ curl http://localhost:8082/count/kafka
 간단히 개념만 확인하고 싶으면 `kafka-redis-compare` 모듈 코드를 참고해 구조 파악 후,
 `kafka-streams-study`는 별도 실습 모듈로 추가한다.
 
-> Kafka Connect(외부 시스템 연동)는 [17. Kafka Connect 입문](17-kafka-connect-intro.md)에서 다룬다.
+> Kafka Connect(외부 시스템 연동)는 [Kafka Connect 입문](kafka-connect-intro.md)에서 다룬다.

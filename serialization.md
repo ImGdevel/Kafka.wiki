@@ -1,4 +1,4 @@
-# 13. 직렬화/역직렬화
+# 직렬화/역직렬화
 
 목표: Kafka가 메시지를 bytes로 저장하는 이유를 이해하고, 이 프로젝트에서 String → JSON 객체로 직렬화를 변경하는 실습을 한다.
 
@@ -135,7 +135,7 @@ public class KafkaMessagePublisher implements MessagePublisher {
 ```
 
 > `transaction-id-prefix` 설정 시 모든 `send()`가 트랜잭션 컨텍스트 안에 있어야 한다.
-> 자세한 내용은 [09. 멱등 프로듀서 & EOS](09-idempotent-producer-exactly-once.md) 참고.
+> 자세한 내용은 [멱등 프로듀서 & EOS](idempotent-producer-exactly-once.md) 참고.
 
 ### 4-4. MessageListener / DltMessageListener 수정
 

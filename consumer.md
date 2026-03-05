@@ -1,4 +1,4 @@
-# 04. Consumer 기초
+# Consumer 기초
 
 Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
 
@@ -35,7 +35,7 @@ Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
 - 예: `poll()`로 100개를 받아 DB 처리하는 데 6분이 걸리면 → 리밸런싱 트리거
 - 대책: `max.poll.records`를 줄이거나, `max.poll.interval.ms`를 늘리거나, 처리를 비동기화
 
-> 리밸런싱 알고리즘(Eager vs Cooperative) 비교는 [10. 컨슈머 리밸런싱](10-consumer-rebalancing.md)에서 다룬다.
+> 리밸런싱 알고리즘(Eager vs Cooperative) 비교는 [컨슈머 리밸런싱](consumer-rebalancing.md)에서 다룬다.
 
 ## 이 프로젝트에서 Consumer는 어디인가?
 - 메시지를 받아 로그로 찍는 부분: `src/main/java/com/study/kafka/messaging/MessageListener.java`

@@ -1,4 +1,4 @@
-# 08. 오프셋 커밋/재처리 + 에러 핸들링(DLT)
+# 오프셋 커밋/재처리 + 에러 핸들링(DLT)
 
 목표: “중복 vs 유실”을 이해하고, Spring Kafka의 `AckMode`와 **Dead Letter Topic(DLT)** 기본 패턴을 체험한다.
 
@@ -108,7 +108,7 @@ public void listen(String message, Acknowledgment acknowledgment) {
 **MANUAL_IMMEDIATE**가 더 엄격한 제어가 필요할 때 사용한다.
 처리 도중 장애가 나도 커밋된 메시지는 재처리되지 않는다.
 
-> AckMode 전체 비교는 [11. 오프셋 커밋 전략](11-offset-commit-strategies.md)에서 다룬다.
+> AckMode 전체 비교는 [오프셋 커밋 전략](offset-commit-strategies.md)에서 다룬다.
 
 ## 8) @RetryableTopic — Non-blocking 재시도 (Spring Kafka 2.7+)
 

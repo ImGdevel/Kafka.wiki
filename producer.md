@@ -1,4 +1,4 @@
-# 03. Producer 기초
+# Producer 기초
 
 Producer는 Kafka로 메시지(레코드)를 보내는 쪽이다.
 
@@ -46,7 +46,7 @@ Producer는 성능을 위해 여러 레코드를 모아(batch) 보낸다. 핵심
 - `lz4` / `snappy`: CPU 부담 적음, 적당한 압축률 (실무에서 자주 쓰임)
 - `zstd`: 높은 압축률, CPU 부담 있음
 
-> 자세한 성능 튜닝은 [14. 성능 튜닝](14-performance-tuning.md)에서 다룬다.
+> 자세한 성능 튜닝은 [성능 튜닝](performance-tuning.md)에서 다룬다.
 
 ## 이 프로젝트에서 Producer는 어디인가?
 - HTTP 요청을 받아서 Kafka로 보내는 부분: `kafka-study/src/main/java/com/study/kafka/web/MessageController.java`

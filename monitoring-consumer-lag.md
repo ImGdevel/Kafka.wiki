@@ -1,4 +1,4 @@
-# 18. Consumer Lag 모니터링
+# Consumer Lag 모니터링
 
 목표: Consumer Lag이 무엇인지 이해하고, CLI와 JMX 메트릭으로 Lag을 관찰하는 방법을 실습한다.
 

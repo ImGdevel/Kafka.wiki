@@ -1,4 +1,4 @@
-# 19. Redis Streams vs Kafka 비교
+# Redis Streams vs Kafka 비교
 
 목표: 이 프로젝트에 이미 구현된 `kafka-redis-compare` 모듈을 활용해 Redis Streams와 Kafka의 핵심 차이점을 구체적으로 비교한다. 어느 상황에 어느 쪽을 선택하는지 의사결정 기준을 정립한다.
 
@@ -164,4 +164,4 @@ Redis Streams는 **폴링 주기만큼의 지연**이 발생하는 반면, Kafka
 대용량 / 장기 보존 / 생태계 활용 / 멀티 컨슈머 그룹 → Kafka
 ```
 
-> 이 프로젝트에서 `app.mq.type: kafka` 또는 `app.mq.type: redis`로 전환하면서 동일한 인터페이스(`MessagePublisher`)로 두 방식을 비교할 수 있다. 자세한 Strategy 패턴 구조는 [06. 이 프로젝트의 Spring Kafka 코드 읽기](06-spring-kafka-in-this-project.md)를 참조한다.
+> 이 프로젝트에서 `app.mq.type: kafka` 또는 `app.mq.type: redis`로 전환하면서 동일한 인터페이스(`MessagePublisher`)로 두 방식을 비교할 수 있다. 자세한 Strategy 패턴 구조는 [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project.md)를 참조한다.

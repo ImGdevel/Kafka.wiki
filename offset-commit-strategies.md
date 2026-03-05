@@ -1,4 +1,4 @@
-# 11. 오프셋 커밋 전략
+# 오프셋 커밋 전략
 
 목표: `enable.auto.commit`의 위험성을 이해하고, Spring Kafka의 `AckMode` 전체를 비교해 상황에 맞는 전략을 선택한다.
 
@@ -172,4 +172,4 @@ curl -X POST http://localhost:8080/api/messages \
 | 배치 단위 DB 트랜잭션과 연동 | `MANUAL` (배치 끝에 커밋) |
 | 처리량 극대화 (정확도 후순위) | `TIME` 또는 `COUNT` |
 
-> 트랜잭션 기반 EOS는 [09. 멱등 프로듀서 & EOS](09-idempotent-producer-exactly-once.md)에서 다룬다.
+> 트랜잭션 기반 EOS는 [멱등 프로듀서 & EOS](idempotent-producer-exactly-once.md)에서 다룬다.

@@ -1,4 +1,4 @@
-# 09. 멱등 프로듀서 & EOS 트랜잭션
+# 멱등 프로듀서 & EOS 트랜잭션
 
 목표: "정확히 한 번(Exactly-Once Semantics, EOS)" 전달이 어떻게 동작하는지 원리부터 Spring Kafka 구현까지 이해한다.
 
