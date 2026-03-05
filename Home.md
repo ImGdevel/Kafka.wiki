@@ -2,16 +2,13 @@
 
 필요한 링크만 모아둔 개인 실행 메모.
 
-## 바로 열람 순서
+## 핵심 문서
 
-1. [이 프로젝트 코드 읽기](Study/06-spring-kafka-in-this-project.md)
-2. [로컬 실행 가이드](Study/05-local-dev-docker-kraft.md)
-3. [Producer 기초](Study/03-producer.md)
-4. [Consumer 기초](Study/04-consumer.md)
-5. [ROADMAP](Study/ROADMAP.md)
-
-## 기본 참조 문서
-
+- [이 프로젝트 코드 읽기](Study/06-spring-kafka-in-this-project.md)
+- [로컬 실행 가이드](Study/05-local-dev-docker-kraft.md)
+- [Producer 기초](Study/03-producer.md)
+- [Consumer 기초](Study/04-consumer.md)
+- [ROADMAP](Study/ROADMAP.md)
 - [01. Kafka 한 장 요약](Study/01-overview.md)
 - [02. 핵심 개념: 토픽/파티션/복제/오프셋](Study/02-core-concepts.md)
 - [07. 키 기반 파티셔닝과 순서 보장](Study/07-key-partition-ordering.md)
