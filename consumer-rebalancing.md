@@ -120,7 +120,7 @@ public void listen(String message, Acknowledgment ack,
 }
 ```
 
-## 비교 표
+## Eager VS Cooperative
 
 | 항목 | Eager | Cooperative |
 |---|---|---|
