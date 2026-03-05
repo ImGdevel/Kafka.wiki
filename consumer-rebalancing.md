@@ -4,7 +4,7 @@
 
 <br />
 
-## 리밸런싱 발생 조건
+## 【리밸런싱 발생 조건】
 - 컨슈머 인스턴스 추가
 - 컨슈머 인스턴스 제거(정상 종료/장애)
 - session.timeout.ms 초과(heartbeat 미수신)
@@ -13,7 +13,7 @@
 
 <br />
 
-## 관련 설정
+## 【관련 설정】
 
 | 설정 | 기본값 | 영향 |
 |---|---|---|
@@ -25,13 +25,13 @@ heartbeat.interval.ms는 session.timeout.ms보다 충분히 작게 유지한다(
 
 <br />
 
-## 할당 방식 비교
+## 【할당 방식 비교】
 
-### Eager (RangeAssignor, RoundRobinAssignor)
+### 【Eager (RangeAssignor, RoundRobinAssignor)】
 - 리밸런싱 시 전체 파티션 반납 후 재할당
 - 재할당 구간에 그룹 전체 처리 중단 발생
 
-### Cooperative (CooperativeStickyAssignor)
+### 【Cooperative (CooperativeStickyAssignor)】
 - 이동이 필요한 파티션만 단계적으로 재할당
 - 이동 대상이 아닌 파티션은 계속 처리
 
@@ -54,7 +54,7 @@ flowchart LR
 
 <br />
 
-## CooperativeStickyAssignor 설정
+## 【CooperativeStickyAssignor 설정】
 
 ```yaml
 spring:
@@ -67,7 +67,7 @@ spring:
 
 <br />
 
-## Eager -> Cooperative 전환 절차
+## 【Eager -> Cooperative 전환 절차】
 1. CooperativeStickyAssignor를 두 번째 assignor로 추가
 2. 모든 인스턴스 재시작
 3. 기존 assignor 제거 후 재시작
@@ -76,9 +76,9 @@ spring:
 
 <br />
 
-## 로그 관찰
+## 【로그 관찰】
 
-### 컨슈머 2개 실행
+### 【컨슈머 2개 실행】
 
 ```bash
 # 터미널 1
@@ -88,14 +88,14 @@ spring:
 SERVER_PORT=8081 ./gradlew :kafka-study:bootRun
 ```
 
-### 파티션 배정 로그 예시
+### 【파티션 배정 로그 예시】
 
 ```text
 INFO  Assigned partitions: [study-topic-0, study-topic-1]
 INFO  Assigned partitions: [study-topic-2]
 ```
 
-### 한 인스턴스 종료 후 로그 예시
+### 【한 인스턴스 종료 후 로그 예시】
 
 ```text
 INFO  Partitions revoked: [study-topic-0, study-topic-1]
@@ -104,7 +104,7 @@ INFO  Assigned partitions: [study-topic-0, study-topic-1, study-topic-2]
 
 <br />
 
-## 리밸런싱 중 발행 확인
+## 【리밸런싱 중 발행 확인】
 
 ```bash
 for i in {1..10}; do
@@ -119,7 +119,7 @@ wait
 
 <br />
 
-## 커밋 타이밍
+## 【커밋 타이밍】
 
 리밸런싱 직전 커밋되지 않은 메시지는 새 컨슈머에서 재처리될 수 있다.
 
@@ -138,7 +138,7 @@ public void listen(String message, Acknowledgment ack,
 
 <br />
 
-## Eager VS Cooperative
+## 【Eager VS Cooperative】
 
 | 항목 | Eager | Cooperative |
 |---|---|---|
