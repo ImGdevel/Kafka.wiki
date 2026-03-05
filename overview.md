@@ -20,9 +20,12 @@ Kafka는 “서버가 메시지를 메모리에서 잠깐 들고 있다가 전�
 3. **재처리 가능**: 컨슈머가 “어디까지 읽었는지(오프셋)”만 기억하면 다시 읽을 수 있다.
 
 ## 아주 간단한 그림
-```
-Producer ---> [ Topic (Partition 0,1,2...) ] ---> Consumer Group
-                 (Kafka broker에 저장)
+```mermaid
+flowchart LR
+  P["Producer"] --> T["Topic"]
+  T --> PT["Partition 0,1,2..."]
+  PT --> C["Consumer Group"]
+  PT --> K["Kafka Broker Storage"]
 ```
 
 ## “공부할 때 꼭 잡아야 하는 질문”

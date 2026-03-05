@@ -8,11 +8,14 @@
 
 Kafka Connect는 외부 시스템 ↔ Kafka 간 데이터 이동을 **설정만으로** 구현하는 프레임워크다.
 
-```
-[Source Connector]                    [Sink Connector]
-MySQL / PostgreSQL → Kafka Topic → S3 / Elasticsearch
-File / REST API  →               → BigQuery / HDFS
-Debezium CDC     →               → JDBC / Redis
+```mermaid
+flowchart LR
+  A["MySQL / PostgreSQL"] --> K["Kafka Topic"]
+  B["File / REST API"] --> K
+  C["Debezium CDC"] --> K
+  K --> S1["S3 / Elasticsearch"]
+  K --> S2["BigQuery / HDFS"]
+  K --> S3["JDBC / Redis"]
 ```
 
 **직접 프로듀서/컨슈머 코드를 짜는 것과의 차이:**
@@ -155,8 +158,10 @@ curl -X DELETE http://localhost:8083/connectors/file-source-connector
 
 Debezium은 DB의 변경 로그(MySQL binlog, PostgreSQL WAL)를 읽어 Kafka에 발행하는 Source Connector다.
 
-```
-MySQL binlog → Debezium Source Connector → Kafka Topic (orders.insert, orders.update, orders.delete)
+```mermaid
+flowchart LR
+  M["MySQL binlog"] --> D["Debezium Source Connector"]
+  D --> T["Kafka Topic: orders.insert / orders.update / orders.delete"]
 ```
 
 INSERT/UPDATE/DELETE 이벤트가 각각 토픽으로 발행된다.
