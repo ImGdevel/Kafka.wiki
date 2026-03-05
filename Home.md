@@ -3,7 +3,7 @@
 이 위키는 나만의 실습 기록용 메모입니다.
 코드와 실습 결과를 기준으로, 필요할 때 바로 열어보는 위치만 남겨둡니다.
 
-## 나중에 바로 열람하는 순서
+## 바로 열람 순서
 
 1. [이 프로젝트 코드 읽기](Study/06-spring-kafka-in-this-project.md)
 2. [로컬 실행 가이드](Study/05-local-dev-docker-kraft.md)
