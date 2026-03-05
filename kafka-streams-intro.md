@@ -209,4 +209,4 @@ curl http://localhost:8082/count/kafka
 간단히 개념만 확인하고 싶으면 `kafka-redis-compare` 모듈 코드를 참고해 구조 파악 후,
 `kafka-streams-study`는 별도 실습 모듈로 추가한다.
 
-> Kafka Connect(외부 시스템 연동)는 [Kafka Connect 입문](kafka-connect-intro.md)에서 다룬다.
+> Kafka Connect(외부 시스템 연동)는 [Kafka Connect 입문](kafka-connect-intro)에서 다룬다.

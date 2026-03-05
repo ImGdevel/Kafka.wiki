@@ -193,4 +193,4 @@ curl http://localhost:8080/actuator/metrics/kafka.producer.batch-size-avg
 curl http://localhost:8080/actuator/metrics/kafka.consumer.fetch-rate
 ```
 
-> Consumer Lag 전용 모니터링은 [Consumer Lag 모니터링](monitoring-consumer-lag.md)에서 다룬다.
+> Consumer Lag 전용 모니터링은 [Consumer Lag 모니터링](monitoring-consumer-lag)에서 다룬다.

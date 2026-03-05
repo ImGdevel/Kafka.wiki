@@ -164,4 +164,4 @@ Redis Streams는 **폴링 주기만큼의 지연**이 발생하는 반면, Kafka
 대용량 / 장기 보존 / 생태계 활용 / 멀티 컨슈머 그룹 → Kafka
 ```
 
-> 이 프로젝트에서 `app.mq.type: kafka` 또는 `app.mq.type: redis`로 전환하면서 동일한 인터페이스(`MessagePublisher`)로 두 방식을 비교할 수 있다. 자세한 Strategy 패턴 구조는 [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project.md)를 참조한다.
+> 이 프로젝트에서 `app.mq.type: kafka` 또는 `app.mq.type: redis`로 전환하면서 동일한 인터페이스(`MessagePublisher`)로 두 방식을 비교할 수 있다. 자세한 Strategy 패턴 구조는 [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project)를 참조한다.

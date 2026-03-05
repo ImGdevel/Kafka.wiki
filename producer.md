@@ -46,13 +46,13 @@ Producer는 성능을 위해 여러 레코드를 모아(batch) 보낸다. 핵심
 - `lz4` / `snappy`: CPU 부담 적음, 적당한 압축률 (실무에서 자주 쓰임)
 - `zstd`: 높은 압축률, CPU 부담 있음
 
-> 자세한 성능 튜닝은 [성능 튜닝](performance-tuning.md)에서 다룬다.
+> 자세한 성능 튜닝은 [성능 튜닝](performance-tuning)에서 다룬다.
 
 ## 이 프로젝트에서 Producer는 어디인가?
-- HTTP 요청을 받아서 Kafka로 보내는 부분: `kafka-study/src/main/java/com/study/kafka/web/MessageController.java`
-- Controller는 애플리케이션 인터페이스인 `MessagePublisher`만 호출한다. (인터페이스: `infra-message-queue/src/main/java/com/study/messaging/MessagePublisher.java`)
+- HTTP 요청을 받아서 Kafka로 보내는 부분: [kafka-study/src/main/java/com/study/kafka/web/MessageController.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/MessageController.java)
+- Controller는 애플리케이션 인터페이스인 `MessagePublisher`만 호출한다. (인터페이스: [infra-message-queue/src/main/java/com/study/messaging/MessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/messaging/MessagePublisher.java))
 
-- Kafka로 실제 전송(Infra): `infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java`
+- Kafka로 실제 전송(Infra): [infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java)
   - 내부에서 `KafkaTemplate<String, String>`로 전송한다.
   - key가 없으면: `kafkaTemplate.send(topic, message)`
   - key가 있으면: `kafkaTemplate.send(topic, key, message)`

@@ -1,6 +1,6 @@
 # 로컬 실행: docker-compose(KRaft)
 
-이 프로젝트는 ZooKeeper 없이 **KRaft 모드**로 Kafka를 띄운다. 설정은 `docker-compose.yml`에 있다.
+이 프로젝트는 ZooKeeper 없이 **KRaft 모드**로 Kafka를 띄운다. 설정은 [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에 있다.
 
 ## 빠른 시작
 ```bash
@@ -8,10 +8,10 @@ docker compose up -d
 docker compose ps
 ```
 
-브로커가 뜨면 앱은 `localhost:9092`로 접속한다. (Spring 설정: `src/main/resources/application.yaml`)
+브로커가 뜨면 앱은 `localhost:9092`로 접속한다. (Spring 설정: [kafka-study/src/main/resources/application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml))
 
 ## KRaft 모드에서 자주 보는 환경변수
-`docker-compose.yml`에서 핵심만 의미를 잡아두면 도움이 된다.
+[docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에서 핵심만 의미를 잡아두면 도움이 된다.
 
 - `KAFKA_PROCESS_ROLES=broker,controller`
   - 한 프로세스가 broker + controller 역할을 같이 한다(학습/로컬용으로 단순).

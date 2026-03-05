@@ -121,7 +121,7 @@ done
 wait
 ```
 
-> Consumer Lag 모니터링 방법은 [Consumer Lag 모니터링](monitoring-consumer-lag.md)에서 다룬다.
+> Consumer Lag 모니터링 방법은 [Consumer Lag 모니터링](monitoring-consumer-lag)에서 다룬다.
 
 ---
 

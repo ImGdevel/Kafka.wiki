@@ -21,14 +21,14 @@
 - key/partition/offset 정보가 함께 전달되므로 원본 레코드를 추적할 수 있다.
 
 ## 4) 이 프로젝트에 추가한 것들
-- 설정 파일: `kafka-study/src/main/resources/application.yaml`
+- 설정 파일: [kafka-study/src/main/resources/application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
   - `app.kafka.dlt-topic: study-topic-dlt`
-- 토픽 생성: `kafka-infra/src/main/java/com/study/kafka/config/KafkaConfig.java` (메인 + DLT 토픽 생성, 파티션 3개)
-- 에러 핸들러: `kafka-infra/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java`
+- 토픽 생성: [infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java) (메인 + DLT 토픽 생성, 파티션 3개)
+- 에러 핸들러: [infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java)
   - `DefaultErrorHandler` + `DeadLetterPublishingRecoverer` (재시도 1회, 그 후 DLT 전송)
-- 실패 시뮬레이션: `kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java`
+- 실패 시뮬레이션: [kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
   - payload에 `"fail"`이 포함되면 예외를 던져서 DLT로 보내지도록 함
-- DLT 소비 로그: `kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java`
+- DLT 소비 로그: [kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java)
   - DLT에 쌓인 레코드를 별도 로그로 확인
 
 ## 5) 로컬에서 시나리오 실행
@@ -108,7 +108,7 @@ public void listen(String message, Acknowledgment acknowledgment) {
 **MANUAL_IMMEDIATE**가 더 엄격한 제어가 필요할 때 사용한다.
 처리 도중 장애가 나도 커밋된 메시지는 재처리되지 않는다.
 
-> AckMode 전체 비교는 [오프셋 커밋 전략](offset-commit-strategies.md)에서 다룬다.
+> AckMode 전체 비교는 [오프셋 커밋 전략](offset-commit-strategies)에서 다룬다.
 
 ## 8) @RetryableTopic — Non-blocking 재시도 (Spring Kafka 2.7+)
 

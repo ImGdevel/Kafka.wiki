@@ -73,7 +73,7 @@ Debezium CDC     →               → JDBC / Redis
       - kafka
 ```
 
-> 이 프로젝트의 `docker-compose.yml`은 내부 네트워크에서 `kafka:29092`로 브로커에 접근한다. 기존 설정을 먼저 확인한다.
+> 이 프로젝트의 [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)은 내부 네트워크에서 `kafka:29092`로 브로커에 접근한다. 기존 설정을 먼저 확인한다.
 
 ### 4-2. Kafka Connect 기동 확인
 
@@ -162,7 +162,7 @@ MySQL binlog → Debezium Source Connector → Kafka Topic (orders.insert, order
 INSERT/UPDATE/DELETE 이벤트가 각각 토픽으로 발행된다.
 이를 소비해 Elasticsearch를 동기화하거나 이벤트 소싱 패턴을 구현한다.
 
-실습이 필요하면 `docker-compose.yml`에 MySQL + Debezium Connector 이미지를 추가한다.
+실습이 필요하면 [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에 MySQL + Debezium Connector 이미지를 추가한다.
 
 ---
 

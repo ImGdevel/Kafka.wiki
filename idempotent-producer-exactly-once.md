@@ -154,14 +154,14 @@ DB와 Kafka를 하나의 `@Transactional`로 묶을 수 없다 (2PC가 아님).
 ### 사전 조건 — application.yaml
 
 ```yaml
-# kafka-study/src/main/resources/application.yaml
+# kafka-study/kafka-study/src/main/resources/application.yaml
 spring:
   kafka:
     producer:
       transaction-id-prefix: study-tx-
 ```
 
-> `docker-compose.yml`에 `KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1` 설정이 있어야 단일 브로커 환경에서 트랜잭션이 동작한다.
+> [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에 `KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1` 설정이 있어야 단일 브로커 환경에서 트랜잭션이 동작한다.
 
 ### 주의: transaction-id-prefix 설정 시 모든 send가 트랜잭션 필요
 
