@@ -1,82 +1,47 @@
-# Consumer
+# Consumer 기초
 
-Consumer는 토픽의 레코드를 읽어서 비즈니스 로직으로 넘기고, 처리 경계에서 오프셋을 결정한다.
+Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
 
-<br>
-## 동작 모델
+## Consumer Group과 병렬 처리
+- 토픽 파티션 수 ≥ 컨슈머 수일 때 병렬 처리가 잘 된다.
+- 같은 그룹에서는 한 파티션을 동시에 두 컨슈머가 읽지 않는다.
 
-Kafka는 내부적으로 `poll()` 중심으로 동작한다.  
-`poll()`에서 배치를 받아 처리하고, 커밋 지점에서 다음 시작 위치를 갱신한다.
+## 오프셋 커밋이 중요한 이유
+“언제 오프셋을 커밋하느냐”가 곧 처리 보장(중복/유실)과 연결된다.
 
-```mermaid
-flowchart LR
-  A["poll()"] --> B["records"]
-  B --> C["business logic"]
-  C --> D["acknowledge or commit"]
-  D --> A
-```
+### 대표적인 전달 보장(Delivery Semantics)
+- **At-most-once**: 커밋을 먼저 하고 처리하면 → 처리 전에 죽으면 유실 가능
+- **At-least-once**: 처리 후 커밋하면 → 커밋 전에 죽으면 재처리되어 중복 가능
+- **Exactly-once**: 가능한 범위가 제한적이고(특히 외부 DB 연동), 트랜잭션 설계가 필요
 
-<br>
-## Consumer Group 규칙
+실무에서 가장 흔한 기본은 **at-least-once + 멱등 처리**(중복을 받아들이되 안전하게 처리)다.
 
-- 같은 `group-id`의 컨슈머가 파티션을 분담한다.
-- 하나의 파티션은 한 그룹에서 동시에 두 컨슈머가 읽지 않는다.
-- 파티션 수보다 컨슈머 수가 많으면 일부 인스턴스는 대기 상태가 된다.
+## 리밸런싱(Rebalancing)
+그룹에 컨슈머가 추가/제거되거나 파티션 수가 바뀌면 파티션 배정이 다시 이뤄진다.
+- 처리 중인 메시지가 있으면 “중간에 끊긴 것처럼” 보일 수 있다.
+- 커밋 타이밍/처리 설계가 중요해진다.
 
-<br>
-## 커밋과 전달 보장
+### 리밸런싱 트리거 조건
 
-처리 완료 전후 커밋 시점은 유실/중복에 직접 연결된다.
-
-| 방식 | 처리 순서 | 동작 |
+| 설정 | 기본값 | 트리거 조건 |
 |---|---|---|
-| 자동 커밋 | 브로커 기준 주기 커밋 | 처리 실패 구간을 정확히 잘라내기 어려움 |
-| 수동 커밋 | 사용자 코드에서 커밋 제어 | 성공 경계 구간을 명확히 관리 가능 |
-| Spring 수동 ACK | `ack.acknowledge()` | 컨슈머 측 제어를 명시적으로 유지 |
+| `session.timeout.ms` | 45000 (45s) | 이 시간 내 heartbeat가 없으면 브로커가 컨슈머를 죽은 것으로 판단 |
+| `heartbeat.interval.ms` | 3000 (3s) | 컨슈머가 브로커에 “살아있어요” 신호를 보내는 주기 |
+| `max.poll.interval.ms` | 300000 (5min) | `poll()` 호출 간격이 이 시간을 넘으면 그룹에서 제외됨 |
 
-<br>
-## 주요 설정
+**주의**: `heartbeat.interval.ms`는 `session.timeout.ms`의 1/3 이하로 유지하는 것이 권장된다.
 
-- `spring.kafka.consumer.auto-offset-reset`: 첫 시작 오프셋 정책
-- `spring.kafka.consumer.max-poll-records`: 한 번에 가져올 레코드 수
-- `spring.kafka.consumer.max-poll-interval-ms`: 처리 지연 허용 한계
-- `spring.kafka.consumer.session-timeout-ms`: heartbeat 미수신 허용 시간
-- `spring.kafka.consumer.heartbeat-interval-ms`: heartbeat 주기
-- `spring.kafka.listener.ack-mode`: MANUAL, MANUAL_IMMEDIATE 등
+**`max.poll.interval.ms` 초과**는 처리 시간이 너무 긴 경우 발생한다.
+- 예: `poll()`로 100개를 받아 DB 처리하는 데 6분이 걸리면 → 리밸런싱 트리거
+- 대책: `max.poll.records`를 줄이거나, `max.poll.interval.ms`를 늘리거나, 처리를 비동기화
 
-<br>
-## 프로젝트에서 확인한 포인트
+> 리밸런싱 알고리즘(Eager vs Cooperative) 비교는 [컨슈머 리밸런싱](consumer-rebalancing)에서 다룬다.
 
-`kafka-study`에서는 다음 조합을 사용한다.
+## 이 프로젝트에서 Consumer는 어디인가?
+- 메시지를 받아 로그로 찍는 부분: [kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+  - `@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")`
 
-- `group-id: study-group`
-- `isolation-level: read_committed`
-- `listener.ack-mode: MANUAL_IMMEDIATE`
-- `auto-offset-reset: earliest`
+## 연습 아이디어
+- 컨슈머에서 일부러 예외를 던져보고(처리 실패), 재처리가 어떻게 되는지 관찰하기
+- `auto-offset-reset`을 `earliest`/`latest`로 바꿔서 차이를 체감해보기
 
-```java
-@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")
-public void listen(ConsumerRecord<String, MessagePayload> record, Acknowledgment ack) {
-    try {
-        // 처리
-        ack.acknowledge();
-    } catch (Exception e) {
-        // 예외 시 커밋 없이 예외 전파
-    }
-}
-```
-
-<br>
-## 장애 점검 포인트
-
-- lag 증가: 처리 지연인지 `poll` 지연인지 먼저 분리
-- `max.poll.interval.ms` 경고: 배치 크기 축소 또는 처리 시간 단축 고려
-- `session.timeout.ms` 경고: 컨슈머 로그의 heartbeat/재조인 상태 점검
-
-<br>
-## 참고(공식 문서)
-
-- https://kafka.apache.org/42/configuration/consumer-configs/
-- https://kafka.apache.org/42/design/
-- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/ooo-commits.html
-- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/message-listener-container.html

@@ -1,55 +1,41 @@
-# 이 프로젝트의 Spring Kafka 코드
+# 이 프로젝트의 Spring Kafka 코드 읽기
 
-코드의 진입점을 바로 찾기 위한 링크 정리다.
+이 프로젝트는 “HTTP로 메시지 받기 → Kafka로 발행 → 컨슈머가 로그로 출력” 흐름을 최소 코드로 구성했다.
 
-<br>
-## 핵심 코드
+## 1) 설정 파일
+[kafka-study/src/main/resources/application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
+- `spring.kafka.bootstrap-servers: localhost:9092`
+- `spring.kafka.consumer.group-id: study-group`
+- `app.kafka.topic: study-topic`
 
-- https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/messaging/MessagePublisher.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/messaging/dto/MessagePayload.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/MessageController.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/MessageRequest.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/TransactionRequest.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml
-- https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/test/java/com/study/kafka/KafkaMessagingIntegrationTest.java
-- https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml
+## 2) 토픽 생성(애플리케이션 시작 시)
+`com.study.kafka.config.KafkaConfig` (infra-message-queue 모듈)
+- `NewTopic` 빈을 등록해서 토픽을 “있으면 그대로, 없으면 생성”하도록 한다.
+- 로컬 단일 브로커 기준으로 `partitions=1`, `replicas=1`로 되어 있다.
+- `app.mq.type=kafka`일 때만 빈이 활성화된다(기본값이기도 함).
 
-<br>
-## 처리 경로
+## 3) Producer(발행자)
+[kafka-study/src/main/java/com/study/kafka/web/MessageController.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/MessageController.java)
+- `POST /api/messages` 요청을 받으면 `MessagePublisher`(애플리케이션 인터페이스)로 발행을 위임한다.
 
-```mermaid
-flowchart LR
-  A["POST /api/messages"] --> B["MessageController"]
-  B --> C["KafkaMessagePublisher"]
-  C --> D["Kafka Producer"]
-  D --> E["study-topic"]
-  E --> F["MessageListener"]
-  F --> G["비즈니스 처리"]
-  G --> H["ACK"]
-  H --> I["Offset commit"]
+`com.study.messaging.MessagePublisher` (infra-message-queue 모듈)
+- “메시지를 발행한다”는 유스케이스 인터페이스다(컨트롤러가 Infra에 직접 의존하지 않게 함). 다른 메시지 브로커 구현으로 교체할 때 이 인터페이스를 공통으로 쓴다.
 
-  J["fail 메시지"] --> K["DefaultErrorHandler"]
-  K --> L["retry"]
-  L --> M["DLT publish"]
-  M --> N["study-topic-dlt"]
-  N --> O["DltMessageListener"]
-```
+`com.study.kafka.infra.kafka.KafkaMessagePublisher` (infra-message-queue 모듈)
+- `MessagePublisher`의 Kafka 구현체다.
+- 내부에서 `KafkaTemplate`로 토픽에 전송한다.
+- 요청에 `key`가 있으면 `send(topic, key, message)`로 보내고, 없으면 `send(topic, message)`로 보낸다.
 
-<br>
-## 실행 정리
+## 4) Consumer(수신자)
+[kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- `@KafkaListener`가 토픽을 구독한다.
+- 수신하면 `Consumed message: ... (key=..., partition=..., offset=...)` 형태로 로그를 출력한다.
 
-- 설정 확인: `./gradlew :kafka-study:bootRun` 후 `application.yaml`의 `group-id`, `ack-mode`, `dlt-topic` 확인
-- API 테스트: `/api/messages`, `/api/messages/transaction` 경로에서 성공/실패 케이스 분리
-- 트랜잭션 테스트: rollback 요청 시 메시지 소비 로그가 남는지 확인
-- 통합 테스트: `KafkaMessagingIntegrationTest`에서 메시지 수신/재처리/ DLT 이동을 점검
+## 5) 테스트에서 Kafka를 어떻게 다루나?
+[kafka-study/src/test/java/com/study/kafka/KafkaMessagingIntegrationTest.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/test/java/com/study/kafka/KafkaMessagingIntegrationTest.java)
+- `@EmbeddedKafka`로 “테스트 전용 Kafka”를 띄운다(로컬 docker Kafka와 별개).
+- `KafkaTemplate`로 보내고, 테스트용 `@KafkaListener`가 받았는지 `CountDownLatch`로 검증한다.
 
-<br>
-## 참고(공식 문서)
-
-- https://docs.spring.io/spring-kafka/reference/
-- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/message-listener-container.html
+테스트에서 Embedded Kafka를 쓰는 이유:
+- docker/kafka 의존 없이 테스트가 돌아가고
+- 토픽/포트 충돌 같은 환경 이슈를 줄일 수 있다.
