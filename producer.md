@@ -2,6 +2,16 @@
 
 Producer는 Kafka로 메시지(레코드)를 보내는 쪽이다.
 
+## 처음 보는 사람 기준으로 보면
+- API 서버가 받은 요청을 Kafka 토픽에 기록하는 역할이 Producer다.
+- Consumer는 이 기록을 읽어 처리한다.
+- Producer 설정은 “안전하게 보낼지”와 “빠르게 보낼지”의 균형을 정한다.
+
+## 이 문서에서 먼저 잡는 포인트
+1. `acks`가 저장 확인 범위를 어떻게 바꾸는지
+2. 재시도 시 중복을 어떻게 줄이는지
+3. 배치/압축 설정이 처리량과 지연에 미치는 영향
+
 ## 레코드 기본 구조
 - topic
 - key (선택)
@@ -56,6 +66,12 @@ Producer는 성능을 위해 여러 레코드를 모아(batch) 보낸다. 핵심
   - 내부에서 `KafkaTemplate<String, String>`로 전송한다.
   - key가 없으면: `kafkaTemplate.send(topic, message)`
   - key가 있으면: `kafkaTemplate.send(topic, key, message)`
+
+## 빠른 확인 순서
+1. 앱 실행: `./gradlew :kafka-study:bootRun`
+2. 메시지 발행: `POST /api/messages`
+3. 로그에서 partition/offset 확인
+4. key를 바꿔 보내며 partition 분산 확인
 
 ## 연습 아이디어
 - key를 추가해서 “특정 사용자 ID는 같은 파티션으로” 보내보기

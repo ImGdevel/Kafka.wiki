@@ -2,6 +2,16 @@
 
 Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
 
+## 처음 보는 사람 기준으로 보면
+- Producer가 보낸 메시지를 실제 업무 처리 로직에서 읽는 쪽이 Consumer다.
+- 읽은 뒤 “어디까지 처리 완료했는지”를 offset으로 기록한다.
+- 장애가 나도 offset 기준으로 다시 읽을 수 있다.
+
+## 이 문서에서 먼저 잡는 포인트
+1. Consumer Group이 왜 필요한지
+2. offset 커밋 타이밍이 왜 중요한지
+3. 리밸런싱이 발생하면 무엇이 달라지는지
+
 ## Consumer Group과 병렬 처리
 - 토픽 파티션 수 ≥ 컨슈머 수일 때 병렬 처리가 잘 된다.
 - 같은 그룹에서는 한 파티션을 동시에 두 컨슈머가 읽지 않는다.
@@ -41,7 +51,12 @@ Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
 - 메시지를 받아 로그로 찍는 부분: [kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
   - `@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")`
 
+## 빠른 확인 순서
+1. 앱 실행: `./gradlew :kafka-study:bootRun`
+2. 메시지 발행: `POST /api/messages`
+3. 로그에서 `Consumed message` 확인
+4. 에러 케이스는 [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)로 이어서 확인
+
 ## 연습 아이디어
 - 컨슈머에서 일부러 예외를 던져보고(처리 실패), 재처리가 어떻게 되는지 관찰하기
 - `auto-offset-reset`을 `earliest`/`latest`로 바꿔서 차이를 체감해보기
-
