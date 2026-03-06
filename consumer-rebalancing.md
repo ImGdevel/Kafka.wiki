@@ -10,9 +10,9 @@ Consumer Group 내 파티션 소유권이 바뀌는 순간을 정리한 기록�
 
 리밸런싱은 대개 아래 조건에서 시작된다.
 
-`session.timeout.ms` 내에 하트비트를 못 받으면 브로커가 멤버를 죽은 것으로 보고 제외한다.
-`heartbeat.interval.ms`는 이 사이클을 유지하기 위한 신호 주기다.  
-`max.poll.interval.ms`를 넘겨 poll 주기가 늦어지면 멤버가 반납 대상이 된다.
+세션 타임아웃 설정(session.timeout.ms) 내에 하트비트를 못 받으면 브로커가 멤버를 죽은 것으로 보고 제외한다.
+하트비트 간격 설정(heartbeat.interval.ms)은 이 사이클을 유지하기 위한 신호 주기다.  
+폴링 간격 한도 설정(max.poll.interval.ms)을 넘겨 poll 주기가 늦어지면 멤버가 반납 대상이 된다.
 
 이 셋이 핵심 트리거다.
 
@@ -23,15 +23,28 @@ Consumer Group 내 파티션 소유권이 바뀌는 순간을 정리한 기록�
 
 ```mermaid
 flowchart TD
-  A[컨슈머 처리 중]
-  A --> B{조건 변화 감지}
-  B -->|멤버 변경/파티션 변경| C[리밸런싱 시작]
-  B -->|poll 지연 초과| C
-  C --> D{할당 방식}
-  D -->|Eager| E[파티션 일괄 반납]
-  D -->|Cooperative| F[변경 대상만 부분 반납]
-  E --> G[전체 재할당 + 잠시 정지]
-  F --> H[필요 분만 이동 후 계속 소비]
+  C1["컨슈머 처리"]
+  C2{"변경 이벤트 감지"}
+  C3["리밸런싱 시작"]
+  C4{"할당 전략"}
+  C5["Eager <br /> 전체 반납"]
+  C6["Cooperative <br /> 필요분 반납"]
+  C7["전체 재할당 후 재개"]
+  C8["부분 이동 후 계속 처리"]
+
+  C1 --> C2
+  C2 -->|"멤버 변경 또는 파티션 변경"| C3
+  C2 -->|"poll 지연 초과"| C3
+  C3 --> C4
+  C4 -->|"Eager"| C5
+  C4 -->|"Cooperative"| C6
+  C5 --> C7
+  C6 --> C8
+
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  class C1,C3,C7,C8 primary
+  class C2,C4,C5,C6 accent
 ```
 
 <br />
@@ -40,15 +53,15 @@ flowchart TD
 
 | 설정 | 기본 동작 |
 |---|---|
-| `session.timeout.ms` | 하트비트를 받지 못한 기간이 지나면 멤버 제거 대상이 된다 |
-| `heartbeat.interval.ms` | 하트비트 전송 간격 |
-| `max.poll.interval.ms` | poll 호출 간격이 이 값을 넘으면 리밸런싱 대상이 된다 |
-| `max.poll.records` | 한 번에 꺼내는 레코드 수, poll 처리 시간을 조정할 때 사용 |
-| `partition.assignment.strategy` | 기본 Eager 방식 외에 CooperativeStickyAssignor로 교체 가능 |
+| 세션 타임아웃 설정(session.timeout.ms) | 하트비트를 받지 못한 기간이 지나면 멤버 제거 대상이 된다 |
+| 하트비트 간격 설정(heartbeat.interval.ms) | 하트비트 전송 간격 |
+| 폴링 간격 한도 설정(max.poll.interval.ms) | poll 호출 간격이 이 값을 넘으면 리밸런싱 대상이 된다 |
+| 폴링 배치 개수(max.poll.records) | 한 번에 꺼내는 레코드 수, poll 처리 시간을 조정할 때 사용 |
+| 할당 전략(partition.assignment.strategy) | 기본 Eager 방식 외에 CooperativeStickyAssignor로 교체 가능 |
 
-공식 권장으로 `heartbeat.interval.ms`는 `session.timeout.ms`의 1/3보다 작게 두는 편이 안전하다.
+공식 권장으로 하트비트 간격 설정(heartbeat.interval.ms)은 세션 타임아웃 설정(session.timeout.ms)의 1/3보다 작게 두는 편이 안전하다.
 
-`group.instance.id`를 고정하면 불필요한 멤버 이탈을 줄일 수 있지만, 브로커/클라이언트 버전에 따라 동작 범위가 다르다.
+그룹 고정 멤버 설정(group.instance.id)을 고정하면 불필요한 멤버 이탈을 줄일 수 있지만, 브로커/클라이언트 버전에 따라 동작 범위가 다르다.
 프로젝트에서 지금은 동적 멤버 방식이라 테스트 단에서 재할당 타이밍을 먼저 본다.
 
 <br />
@@ -61,19 +74,28 @@ Cooperative는 이동이 필요한 파티션만 정리하면서 단계적으로 
 ```mermaid
 flowchart LR
   subgraph Eager
-    A1[컨슈머 A: P0, P1]
-    B1[컨슈머 B: P2]
-    A1 --> R1[전체 철회]
-    B1 --> R1
-    R1 --> A2[재배정 후 새 파티션]
+    E1["컨슈머 A: P0, P1"]
+    E2["컨슈머 B: P2"]
+    E3["전체 철회"]
+    E4["재배정 후 처리 재개"]
+    E1 --> E3
+    E2 --> E3
+    E3 --> E4
   end
   subgraph Cooperative
-    A2b[컨슈머 A: P0, P1]
-    B2b[컨슈머 B: P2]
-    A2b --> R2[변경 필요분만 철회]
-    B2b --> R2
-    R2 --> A3[가능한 파티션 계속 소비]
+    C1["컨슈머 A: P0, P1"]
+    C2["컨슈머 B: P2"]
+    C3["변경 필요분만 철회"]
+    C4["가능한 파티션은 계속 소비"]
+    C1 --> C3
+    C2 --> C3
+    C3 --> C4
   end
+
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  class E1,E2,E4,C1,C2,C4 primary
+  class E3,C3 accent
 ```
 
 운영 기준은 단순함보다 안정성이 먼저다. 파티션 수가 많은 구조일수록 Cooperative 쪽에서 재처리 구간이 덜 흔들린다.
@@ -98,14 +120,14 @@ flowchart LR
 
 ## 【리밸런싱 직전/직후가 흔들리는 포인트】
 
-- `onPartitionsRevoked`/`onPartitionsLost`에서 처리중인 작업 정리, 캐시 정리
+- 리밸런스 콜백(onPartitionsRevoked, onPartitionsLost)에서 처리중인 작업 정리, 캐시 정리
 - 커밋 시점을 끝쪽으로 밀어두면 동일 메시지 재처리가 발생할 수 있다
 - 커밋이 먼저면 메시지 유실이 생길 수 있다
 
 이 동작은 다음 두 지점에서 확인이 명확하다.
 
-- 리스너 어노테이션 계열의 리밸런스 콜백 지원 (`ConsumerAwareRebalanceListener`, `onPartitionsRevoked`, `onPartitionsAssigned`)
-- Spring Kafka 에러 처리 체인에서 `Acknowledgment` 기반 manual commit와 DLT 핸들러의 역할 분리
+- 리스너 어노테이션 계열의 리밸런스 콜백 지원(ConsumerAwareRebalanceListener, onPartitionsRevoked, onPartitionsAssigned)
+- Spring Kafka 에러 처리 체인에서 Acknowledgment 기반 manual commit와 DLT 핸들러의 역할 분리
 
 <br />
 
@@ -113,14 +135,17 @@ flowchart LR
 
 리밸런싱 시점과 파티션 상태를 바로 확인한다.
 
-- `kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --describe`
-- `kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --members`
-- 필요하면 `--state` 옵션으로 그룹 상태를 함께 본다
+```bash
+kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --describe
+kafka-consumer-groups --bootstrap-server localhost:9092 --group study-group --members
+```
+
+필요하면 --state 옵션으로 그룹 상태를 함께 본다.
 
 로그는 아래를 함께 본다.
 
-- `Partitions revoked` 또는 `Partitions assigned` 메시지
-- 리스너에서 `Consumed message` 로그와 offset 이동 추적 로그
+- Partitions revoked 또는 Partitions assigned 메시지
+- 리스너에서 Consumed message 로그와 offset 이동 추적 로그
 - DLT 전송 로그가 있으면 실패 분기의 분기점 확인
 
 <br />
