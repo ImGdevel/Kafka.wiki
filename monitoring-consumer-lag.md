@@ -1,93 +1,101 @@
 # Consumer Lag 모니터링
 
-목표: Consumer Lag이 무엇인지 이해하고, CLI와 JMX 메트릭으로 Lag을 관찰하는 방법을 실습한다.
+Consumer Lag은 소비 지연의 결과값이다.
 
----
+이 문서에서는 지금 프로젝트 로컬 환경에서 바로 볼 수 있는 Lag 확인 절차만 정리한다.
 
-## 1) Consumer Lag이란
+<br />
 
-```
-토픽 파티션 오프셋 상태:
-  Log End Offset (LEO) : 마지막으로 쓰여진 메시지 오프셋 + 1
-  Committed Offset     : 컨슈머 그룹이 커밋한 오프셋
+## 【Lag 계산 기준】
 
-Consumer Lag = Log End Offset - Committed Offset
-```
+Lag은 아래 차이로 본다.
 
-**예시:**
-```
-partition-0: LEO=100, Committed=90 → Lag=10
-partition-1: LEO=200, Committed=200 → Lag=0
-partition-2: LEO=150, Committed=100 → Lag=50
+- 최신 오프셋(Log End Offset)
+- 그룹 커밋 오프셋(Committed Offset)
 
-그룹 총 Lag = 10 + 0 + 50 = 60
-```
+Lag = Log End Offset - Committed Offset
 
-**Lag이 증가하는 원인:**
-- 프로듀서 처리량 > 컨슈머 처리량
-- 컨슈머 처리 시간이 갑자기 느려짐 (외부 DB 응답 지연 등)
-- 컨슈머 장애 (리밸런싱 중 처리 멈춤)
-- `max.poll.interval.ms` 초과로 그룹 이탈
+즉, 발행 속도가 소비 속도보다 빠르거나, 컨슈머가 멈추면 Lag이 오른다.
 
----
+<br />
 
-## 2) CLI로 Lag 확인
+## 【현재 프로젝트에서 Lag이 오르는 대표 상황】
 
-### 기본 명령
+- 처리 로직이 느려질 때
+- 리밸런싱으로 소비가 잠시 멈출 때
+- 예외/재시도로 처리 시간이 길어질 때
+- 컨슈머 인스턴스가 내려갔을 때
+
+관련 코드:
+- [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- [DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java)
+
+<br />
+
+## 【CLI로 Lag 보는 기본 명령】
+
+컨테이너 이름은 kafka 기준이다.
 
 ```bash
-# 컨슈머 그룹 목록
 docker exec -it kafka kafka-consumer-groups.sh \
   --bootstrap-server localhost:9092 \
   --list
-
-# 그룹 상세 정보 및 Lag 확인
-docker exec -it kafka kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 \
-  --describe \
-  --group study-group
 ```
-
-출력 예시:
-```
-GROUP           TOPIC          PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG  CONSUMER-ID
-study-group     study-topic    0          45              45              0    consumer-1
-study-group     study-topic    1          38              40              2    consumer-1
-study-group     study-topic    2          52              52              0    consumer-2
-```
-
-### 실습: Lag 발생 시나리오
 
 ```bash
-# 1. 앱 실행
-./gradlew :kafka-study:bootRun
+docker exec -it kafka kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --group study-group \
+  --describe
+```
 
-# 2. 많은 메시지 빠르게 발행
-for i in {1..50}; do
+출력에서 보는 핵심 컬럼:
+
+- CURRENT-OFFSET
+- LOG-END-OFFSET
+- LAG
+
+<br />
+
+## 【Lag을 의도적으로 만들고 다시 줄이는 실습】
+
+```bash
+docker compose up -d
+./gradlew bootRun
+```
+
+```bash
+for i in {1..200}; do
   curl -s -X POST http://localhost:8080/api/messages \
     -H "Content-Type: application/json" \
-    -d "{\"message\":\"msg-$i\"}" &
+    -d "{\"message\":\"msg-$i\"}" > /dev/null &
 done
 wait
-
-# 3. 즉시 Lag 확인 (처리 중이라면 Lag > 0)
-docker exec -it kafka kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 \
-  --describe \
-  --group study-group
-
-# 4. 잠시 후 재확인 (처리 완료 후 Lag = 0)
-sleep 5
-docker exec -it kafka kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 \
-  --describe \
-  --group study-group
 ```
 
-### 오프셋 리셋 (주의: 데이터 재처리 또는 스킵)
+즉시 Lag 확인:
 
 ```bash
-# 가장 오래된 오프셋으로 리셋 (재처리)
+docker exec -it kafka kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --group study-group \
+  --describe
+```
+
+잠시 기다린 뒤 같은 명령으로 다시 확인하면, 정상 처리 중이면 Lag이 줄어든다.
+
+<br />
+
+## 【오프셋 리셋을 쓸 때 주의】
+
+리셋은 운영에서 가장 사고가 많이 나는 구간이다.
+
+- earliest 리셋: 재처리 급증 가능
+- latest 리셋: 미처리 메시지 스킵 가능
+
+리셋 실행 전에는 컨슈머 프로세스를 멈춘 뒤 진행하는 것이 안전하다.
+
+```bash
 docker exec -it kafka kafka-consumer-groups.sh \
   --bootstrap-server localhost:9092 \
   --group study-group \
@@ -95,108 +103,36 @@ docker exec -it kafka kafka-consumer-groups.sh \
   --reset-offsets \
   --to-earliest \
   --execute
-
-# 최신 오프셋으로 리셋 (처리 스킵)
-docker exec -it kafka kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 \
-  --group study-group \
-  --topic study-topic \
-  --reset-offsets \
-  --to-latest \
-  --execute
 ```
 
-> **주의**: 리셋 전 앱을 중지해야 한다. 실행 중 리셋은 예상치 못한 동작을 일으킬 수 있다.
+<br />
 
----
+## 【지표를 붙일 때 현재 환경에서의 현실적인 방법】
 
-## 3) JMX 메트릭
+현재 application.yaml에는 Actuator metrics 노출 설정이 없다.
+즉, 기본 상태에서는 /actuator/metrics를 바로 조회할 수 없다.
 
-### 주요 Consumer 메트릭
+메트릭이 필요하면 먼저 노출 설정을 추가한 뒤 아래 경로로 확인한다.
 
-| 메트릭 | 의미 |
-|---|---|
-| `records-lag-max` | 파티션별 최대 Lag |
-| `records-lag` | 특정 파티션의 현재 Lag |
-| `commit-rate` | 초당 커밋 횟수 |
-| `fetch-rate` | 초당 fetch 요청 수 |
-| `records-consumed-rate` | 초당 소비 레코드 수 |
+- kafka.consumer.records-lag-max
+- kafka.consumer.fetch-rate
+- kafka.consumer.commit-rate
 
-### Spring Boot Actuator로 확인
+이 구간은 앱 성능 문서와 같이 보면 판단이 빠르다.
+[성능 튜닝](performance-tuning)
 
-```yaml
-management:
-  endpoints:
-    web:
-      exposure:
-        include: metrics
-```
+<br />
 
-```bash
-# Consumer Lag 메트릭
-curl http://localhost:8080/actuator/metrics/kafka.consumer.records-lag-max
+## 【운영에서 경보를 걸 때 보는 패턴】
 
-# 커밋 레이트
-curl http://localhost:8080/actuator/metrics/kafka.consumer.commit-rate
-```
+- Lag이 계속 증가: 소비량이 발행량을 못 따라감
+- Lag이 계단형 급증: 리밸런싱 또는 외부 의존성 지연 의심
+- Lag이 장시간 0: 정상일 수 있지만 트래픽 자체가 없는지도 같이 확인
 
-응답 예시:
-```json
-{
-  "name": "kafka.consumer.records-lag-max",
-  "measurements": [{"statistic": "VALUE", "value": 0.0}],
-  "availableTags": [{"tag": "topic", "values": ["study-topic"]}]
-}
-```
+Lag 숫자 하나만으로 결론 내리면 놓치는 경우가 많다.
+발행량, 처리시간, 리밸런싱 로그를 같이 봐야 한다.
 
----
-
-## 4) 브로커 상태 메트릭
-
-| 메트릭 | 정상값 |
-|---|---|
-| `UnderReplicatedPartitions` | 0 |
-| `ActiveControllerCount` | 1 |
-| `OfflinePartitionsCount` | 0 |
-
-```bash
-# JMX로 브로커 메트릭 확인
-docker exec -it kafka kafka-run-class.sh kafka.tools.JmxTool \
-  --jmx-url "service:jmx:rmi:///jndi/rmi://localhost:9999/jmxrmi" \
-  --object-name "kafka.server:type=ReplicaManager,name=UnderReplicatedPartitions"
-```
-
----
-
-## 5) Lag 알람 기준 (실무 참고)
-
-| 상황 | 조치 |
-|---|---|
-| Lag 지속 증가 | 컨슈머 인스턴스 수평 확장 (파티션 수 이하로) |
-| Lag이 갑자기 급증 | 처리 병목 원인 파악 (DB 쿼리, 외부 API 응답 지연) |
-| Lag이 0에서 오르지 않음 | 컨슈머 정상 동작 중 |
-| Lag이 0으로 떨어지지 않음 | 처리량이 발행량을 따라가지 못함 |
-
-**Lag 모니터링 도구 (외부):**
-- **Kafka UI** (opensource): 웹 UI로 토픽/컨슈머 그룹/Lag 시각화
-- **Burrow** (LinkedIn): Consumer Lag 전용 모니터링 서비스
-- **Grafana + JMX Exporter + Prometheus**: 대시보드 구성
-
-> Kafka UI를 docker-compose에 추가하면 시각적으로 편리하다.
-
-```yaml
-# docker-compose.yml에 추가
-  kafka-ui:
-    image: provectuslabs/kafka-ui:latest
-    ports:
-      - "8090:8080"
-    environment:
-      KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
-    depends_on:
-      - kafka
-```
-
-```
-http://localhost:8090 → 토픽/컨슈머/Lag 웹 UI
-```
+## Reference
+- https://kafka.apache.org/documentation/#basic_ops_consumer_group
+- https://kafka.apache.org/documentation/#monitoring
+- https://docs.spring.io/spring-boot/reference/actuator/metrics.html
