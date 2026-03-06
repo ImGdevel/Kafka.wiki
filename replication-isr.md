@@ -1,150 +1,118 @@
 # 복제와 ISR
 
-목표: 브로커 장애가 나도 메시지가 사라지지 않는 원리(복제/ISR)를 이해한다. 로컬 단일 브로커 환경의 한계를 인지하고 개념 중심으로 학습한다.
+Kafka에서 내구성은 복제와 ISR 조합으로 결정된다.
 
----
+이 문서는 쓰기 성공 조건과 장애 시 동작을 실습 기준으로 정리한다.
 
-## 1) 복제(Replication) 기본 개념
+<br />
 
-Kafka는 파티션 단위로 복제한다.
+## 【복제와 ISR이 실제로 하는 일】
 
-```
-토픽: orders  (replication.factor=3, 파티션=1)
+- 리더 파티션: 쓰기/읽기 요청의 기준점
+- 팔로워 파티션: 리더 데이터를 따라가며 복제
+- ISR: 리더와 동기 상태를 유지하는 복제본 집합
 
-Broker-1 (Leader):   partition-0  [msg1, msg2, msg3] ← 쓰기/읽기
-Broker-2 (Follower): partition-0  [msg1, msg2, msg3] ← 복제만
-Broker-3 (Follower): partition-0  [msg1, msg2, msg3] ← 복제만
-```
+프로듀서 확인 응답 설정(acks)에서 all을 쓰면, ISR 기준으로 쓰기 성공 여부가 결정된다.
 
-| 역할 | 설명 |
-|---|---|
-| **Leader** | 해당 파티션의 모든 읽기/쓰기를 처리 |
-| **Follower** | Leader에서 복제. 직접 서비스하지 않음 |
-| **ISR (In-Sync Replicas)** | Leader와 동기화 상태인 복제본 목록 |
+<br />
 
----
+## 【쓰기 성공 조건: acks + min.insync.replicas】
 
-## 2) ISR 동작 원리
+핵심은 두 설정을 같이 봐야 한다.
 
-Follower는 Leader에서 메시지를 주기적으로 fetch한다.
-일정 시간(`replica.lag.time.max.ms`, 기본 30초) 이상 뒤처지면 ISR에서 제외된다.
+- 프로듀서 확인 응답 설정(acks)
+- 최소 ISR 설정(min.insync.replicas)
 
-```
-ISR = {Leader(1), Follower(2), Follower(3)}
+```mermaid
+flowchart TD
+  A["프로듀서 전송"]
+  B["리더에 쓰기"]
+  C{"acks=all 인가"}
+  D["리더 ack"]
+  E["ISR 복제 대기"]
+  F{"ISR 수가 min.insync.replicas 이상인가"}
+  G["쓰기 성공 응답"]
+  H["쓰기 실패 <br /> NotEnoughReplicas 계열"]
+  N1["프로듀서 설정 <br /> acks"]
+  N2["토픽/브로커 설정 <br /> min.insync.replicas"]
 
-Follower-3이 네트워크 문제로 뒤처짐
-→ replica.lag.time.max.ms 초과
-→ ISR = {Leader(1), Follower(2)}  ← Follower-3 제외됨
+  A --> B
+  B --> C
+  C --> D
+  C --> E
+  E --> F
+  F --> G
+  F --> H
+  C --> N1
+  F --> N2
 
-Follower-3 회복 후 따라잡기 완료
-→ ISR = {Leader(1), Follower(2), Follower(3)}  ← 재합류
-```
-
----
-
-## 3) `acks=all` + `min.insync.replicas` 조합
-
-```
-# 브로커/토픽 설정
-min.insync.replicas=2
-
-# 프로듀서 설정
-acks=all
-```
-
-`acks=all`: ISR의 **모든** 복제본이 메시지를 저장해야 ACK 응답
-`min.insync.replicas=2`: ISR이 최소 2개 이상이어야 쓰기 허용
-
-```
-정상 상태: ISR = {1, 2, 3}, min.insync.replicas=2
-→ 최소 2개 ISR 충족 → 쓰기 가능
-
-Follower-2, 3 장애: ISR = {1}
-→ min.insync.replicas=2 불충족
-→ NotEnoughReplicasException → 쓰기 거부
+  classDef primary fill:#f8fafc,stroke:#334155,color:#0f172a,stroke-width:1px
+  classDef accent fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:1px
+  classDef note fill:#eff6ff,stroke:#60a5fa,color:#1e3a8a,stroke-dasharray:3 2
+  class A,B,D,E,G,H primary
+  class C,F accent
+  class N1,N2 note
 ```
 
-**트레이드오프:**
-- `min.insync.replicas=1`: 가용성 ↑, 내구성 ↓ (Leader 장애 시 유실 가능)
-- `min.insync.replicas=2`: 가용성 ↓, 내구성 ↑ (더 많은 복제 필요)
+<br />
 
----
+## 【단일 브로커 실습 환경에서의 의미】
 
-## 4) Leader 장애 시 Failover
+현재 프로젝트 토픽 생성 코드는 복제본 수를 1로 만든다.
 
-```
-정상: Leader=Broker-1, ISR={1, 2, 3}
+- 메인 토픽: replicas(1)
+- DLT 토픽: replicas(1)
 
-Broker-1 장애 발생
-→ 컨트롤러가 새 Leader 선출 (ISR 중에서)
-→ Broker-2가 새 Leader로 선출
-→ 프로듀서/컨슈머는 새 Leader(Broker-2)로 자동 리다이렉트
+코드 위치:
+- [KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java)
 
-소요 시간: 수 초 (컨트롤러 감지 + Metadata 전파)
-```
+이 상태에서는 다음을 같이 기억해야 한다.
 
----
+- ISR에는 사실상 리더만 있다.
+- acks=all이어도 리더 1개 확인으로 끝난다.
+- 브로커 장애 시 복구 가능한 복제본이 없어서 데이터 손실 가능성이 높다.
 
-## 5) Unclean Leader Election 위험성
+즉, 로컬에서 acks=all을 써도 클러스터 내구성과 같은 의미가 되지 않는다.
 
-ISR에 속한 복제본이 하나도 없을 때, OSR(Out-of-Sync Replica)을 Leader로 선출하는 것이다.
+<br />
 
-```yaml
-# 브로커 설정 (기본값: false)
-unclean.leader.election.enable: false  # 권장
-```
+## 【Leader 교체와 Unclean Leader Election】
 
-| 설정 | 가용성 | 데이터 손실 위험 |
-|---|---|---|
-| `false` (기본) | ISR 없으면 파티션 오프라인 (쓰기 거부) | 없음 |
-| `true` | 뒤처진 복제본이라도 선출 | 있음 (뒤처진 만큼 유실) |
+리더 장애가 나면 ISR 안에서 새 리더를 뽑는다.
+ISR 후보가 없을 때 Out-of-Sync Replica를 리더로 뽑는 동작이 unclean leader election이다.
 
-**언제 `true`를 고려하나:** 가용성이 내구성보다 훨씬 중요한 경우 (로그 수집 등 유실 허용 가능한 시스템)
+설정(unclean.leader.election.enable)을 켜면 가용성은 올릴 수 있지만, 동기화가 덜 된 복제본이 리더가 되어 유실 위험이 커진다.
 
----
+운영에서 중요한 건 이 판단의 우선순위다.
 
-## 6) 로컬 환경의 한계와 개념 이해
+- 유실 최소화 우선: unclean leader election 비활성화
+- 가용성 우선: 유실 위험을 감수하고 활성화 검토
 
-이 프로젝트는 **단일 브로커** 환경이다.
+<br />
 
-```yaml
-# docker-compose.yml
-# KRaft 모드, 브로커 1개
-```
+## 【운영에서 바로 확인하는 지표】
 
-```java
-// KafkaConfig.java (infra-message-queue)
-new NewTopic(topic, 3, (short) 1)  // replication.factor=1
-```
+아래 3개는 복제 상태를 볼 때 먼저 확인한다.
 
-- `replication.factor=1` → 복제본이 없음 → ISR={Leader만}
-- `acks=all`이어도 ISR=1이므로 Leader 응답만으로 성공
-- 브로커 장애 시 그냥 데이터 손실
+- UnderReplicatedPartitions: 복제 지연 파티션 수
+- OfflinePartitionsCount: 리더 없는 파티션 수
+- ActiveControllerCount: 활성 컨트롤러 수
 
-**클러스터에서 제대로 테스트하려면:**
-- docker-compose에 브로커 3개 추가
-- `replication.factor=3`, `min.insync.replicas=2` 설정
-- 브로커 하나 `docker stop`으로 장애 시뮬레이션
+이 값이 흔들릴 때는 컨슈머 랙만 보는 것보다 복제 상태를 같이 봐야 원인을 찾기 쉽다.
 
----
+<br />
 
-## 7) 복제 지표 (개념)
+## 【실전 판단 기준 정리】
 
-| 지표 | 설명 |
-|---|---|
-| `UnderReplicatedPartitions` | ISR 수가 replication.factor보다 적은 파티션 수. 0이어야 정상 |
-| `OfflinePartitionsCount` | 리더가 없는 파티션 수. 0이어야 정상 |
-| `ActiveControllerCount` | 클러스터의 활성 컨트롤러 수. 1이어야 정상 |
+- 처리량보다 내구성이 먼저면 acks=all + min.insync.replicas 상향을 검토
+- 고가용성 우선이면 ISR 감소 시 쓰기 실패 정책을 서비스 레벨에서 처리
+- 로컬 단일 브로커 수치는 추세 확인용으로만 사용
 
-> 이 지표들은 [Consumer Lag 모니터링](monitoring-consumer-lag)에서 모니터링 설정과 함께 다룬다.
+복제 정책을 올린 뒤에는 성능 문서와 같이 확인해야 한다.
+[성능 튜닝](performance-tuning)
 
----
-
-## 요약
-
-| 설정 조합 | 내구성 | 가용성 |
-|---|---|---|
-| `acks=1`, `min.insync.replicas=1` | 낮음 | 높음 |
-| `acks=all`, `min.insync.replicas=1` | 중간 | 높음 |
-| `acks=all`, `min.insync.replicas=2` (rf=3) | 높음 | 중간 |
-| `acks=all`, `min.insync.replicas=3` (rf=3) | 매우 높음 | 낮음 |
+## Reference
+- https://kafka.apache.org/documentation/#replication
+- https://kafka.apache.org/41/generated/producer_config.html
+- https://kafka.apache.org/41/generated/topic_config.html
+- https://kafka.apache.org/41/generated/kafka_config.html
