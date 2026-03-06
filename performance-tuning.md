@@ -1,196 +1,141 @@
 # 성능 튜닝
 
-목표: 처리량(Throughput) vs 지연(Latency) 트레이드오프를 이해하고, 상황에 맞는 설정값을 선택한다.
+처리량을 올리면 지연이 늘고, 지연을 줄이면 네트워크/CPU 비용이 커진다.
 
----
+이 문서는 프로듀서와 컨슈머에서 실제로 먼저 만지는 설정을 기준으로 튜닝 순서를 정리한다.
 
-## 1) Producer 튜닝
+<br />
 
-### 핵심 설정
+## 【튜닝 시작 전에 보는 기준값】
 
-| 설정 | 기본값 | 역할 |
-|---|---|---|
-| `batch.size` | 16384 (16KB) | 배치 최대 크기. 가득 차면 즉시 전송 |
-| `linger.ms` | 0 | 배치를 채우기 위해 기다리는 시간. 0이면 즉시 전송 |
-| `compression.type` | none | `snappy` / `lz4` / `zstd` / `gzip` |
-| `buffer.memory` | 33554432 (32MB) | 전체 버퍼 크기. 초과 시 `max.block.ms` 동안 블로킹 |
-| `max.block.ms` | 60000 | 버퍼 가득 찼을 때 블로킹 최대 시간 |
+튜닝은 설정부터 건드리지 말고 현재 수치부터 잡아두는 게 낫다.
 
-### `linger.ms` 튜닝 전략
+- 메시지 크기 분포: 평균/상위 p95, p99
+- 초당 처리량: 발행 건수와 소비 건수
+- 엔드투엔드 지연: 발행 시각부터 소비 완료까지
+- 컨슈머 랙: 그룹별 누적 지연
 
-```
-linger.ms=0 (기본)
-메시지 → 즉시 전송 → 1개짜리 배치 → 낮은 처리량, 낮은 지연
+현재 프로젝트에서 바로 보는 위치:
+- 앱 로그: [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- 발행 경로: [KafkaMessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java)
 
-linger.ms=5~20
-메시지 → 5ms 대기 → 여러 레코드 묶어 전송 → 높은 처리량, 약간의 지연
+<br />
 
-linger.ms=100+
-메시지 → 100ms 대기 → 큰 배치 → 매우 높은 처리량, 눈에 띄는 지연
-```
+## 【프로듀서에서 먼저 만지는 설정】
 
-**실무 권장:** 실시간 API 응답과 무관한 백그라운드 파이프라인은 `linger.ms=10~50`을 많이 쓴다.
+### 배치 크기 설정(batch.size) + 배치 대기 설정(linger.ms)
 
-### 압축 비교
+이 두 값이 처리량과 지연을 같이 바꾼다.
 
-| 압축 방식 | CPU 부담 | 압축률 | 권장 용도 |
-|---|---|---|---|
-| none | 없음 | 0% | 개발/테스트 |
-| snappy | 낮음 | 중간 | 실시간 처리 |
-| lz4 | 낮음 | 중간 | 실시간 처리 (snappy보다 빠름) |
-| zstd | 중간 | 높음 | 배치 파이프라인, 저장 비용 절감 |
-| gzip | 높음 | 높음 | 구형 시스템 호환 |
+- `linger.ms`를 올리면 더 모아서 보낸다.
+- 배치가 커지면 압축 효율과 네트워크 효율이 좋아진다.
+- 대신 개별 메시지 대기 시간이 늘 수 있다.
 
----
+실무에서 보통 먼저 하는 조정:
+- 기본값 대비 `linger.ms`를 작은 단위로 올려 본다.
+- `batch.size`는 메시지 평균 크기보다 충분히 큰지 확인한다.
 
-## 2) Consumer 튜닝
+### 압축 방식 설정(compression.type)
 
-| 설정 | 기본값 | 역할 |
-|---|---|---|
-| `fetch.min.bytes` | 1 | 브로커가 최소 이 크기의 데이터를 모아 응답 |
-| `fetch.max.wait.ms` | 500 | `fetch.min.bytes` 충족 전 최대 대기 시간 |
-| `max.poll.records` | 500 | 한 번의 `poll()`에서 가져올 최대 레코드 수 |
-| `fetch.max.bytes` | 52428800 (50MB) | 한 번의 fetch 응답 최대 크기 |
+- 처리량이 막히고 네트워크가 먼저 차면 압축 이득이 크다.
+- CPU가 이미 바쁘면 압축이 오히려 병목을 만들 수 있다.
 
-### fetch.min.bytes + fetch.max.wait.ms 조합
+평가 기준:
+- 처리량 증가 폭
+- 프로듀서 CPU 사용량
+- 브로커 네트워크 사용량
 
-```
-fetch.min.bytes=1 (기본)
-브로커: 데이터 있으면 바로 응답 → 낮은 지연
+### 버퍼 크기 설정(buffer.memory) + 블로킹 한도 설정(max.block.ms)
 
-fetch.min.bytes=1024, fetch.max.wait.ms=500
-브로커: 1KB가 쌓이거나 500ms가 지나면 응답
-→ 처리량 증가, 지연 최대 500ms
-```
+- 발행량 급증 시 버퍼가 먼저 차는지 본다.
+- 버퍼가 자주 차면 발행 API 대기 시간이 늘어난다.
 
-### max.poll.records 튜닝
+이 구간에서 확인할 증상:
+- 전송 지연 급증
+- 발행 스레드 블로킹
+- 재시도 증가
 
-처리 시간이 긴 경우 `max.poll.records`를 줄여 `max.poll.interval.ms` 초과를 방지한다.
+<br />
 
-```
-max.poll.records=500, 처리에 건당 2ms → 배치당 1초 → 300초 제한에 여유
-max.poll.records=500, 처리에 건당 1초 → 배치당 500초 → max.poll.interval.ms 초과!
+## 【컨슈머에서 먼저 만지는 설정】
 
-해결: max.poll.records를 50으로 줄이거나, max.poll.interval.ms를 늘린다
-```
+### fetch 최소 바이트 설정(fetch.min.bytes) + fetch 최대 대기 설정(fetch.max.wait.ms)
 
----
+- `fetch.min.bytes`를 키우면 한번에 더 크게 받아 처리량이 올라간다.
+- `fetch.max.wait.ms`가 크면 지연 상한이 같이 증가한다.
 
-## 3) 파티션 수 설계 기준
+트래픽이 안정적일 때는 fetch 크기를 키우는 쪽이 유리하고, 실시간 응답이 중요하면 대기 상한을 낮게 둔다.
 
-파티션은 Kafka 병렬 처리의 단위다.
+### poll 배치 개수 설정(max.poll.records) + poll 간격 제한(max.poll.interval.ms)
 
-**처리량 기준:**
-```
-목표 처리량: 500MB/s
-프로듀서 단일 파티션 처리량: ~50MB/s
-컨슈머 단일 파티션 처리량: ~25MB/s
+- `max.poll.records`를 키우면 한번에 많이 처리하지만, 처리 시간이 길어져 리밸런싱 위험이 커진다.
+- 처리 로직이 무거울수록 poll 배치 개수는 보수적으로 잡는다.
 
-→ 프로듀서 기준: 500/50 = 10개
-→ 컨슈머 기준: 500/25 = 20개
-→ 20개 이상 권장
-```
+리밸런싱 문서와 같이 봐야 하는 이유가 여기 있다.
+[컨슈머 리밸런싱](consumer-rebalancing)
 
-**컨슈머 수 기준:**
-- 파티션 수 ≥ 컨슈머 수 (초과 컨슈머는 유휴 상태)
-- 컨슈머 스케일 아웃을 고려해 여유 있게 설정
+<br />
 
-**주의사항:**
-- 파티션은 늘릴 수는 있지만 줄일 수 없다 (재생성 필요)
-- 너무 많은 파티션은 브로커 메모리/파일 핸들 부담 증가
-- 실무 권장: 소규모 시스템 1~6개, 중간 6~30개, 대규모 30개+
+## 【지금 프로젝트 기준으로 바로 가능한 실험】
 
----
+프로젝트는 트랜잭션 발행(`KafkaTemplate.executeInTransaction`)을 사용한다.
+같은 부하에서 배치/압축 설정을 바꿔도 트랜잭션 경계 비용이 같이 영향을 준다.
 
-## 4) 내구성 vs 지연 트레이드오프
+실험 절차:
 
-### `acks` + `min.insync.replicas` 조합
+1. baseline 설정으로 1차 측정
+2. `linger.ms`만 조정해 2차 측정
+3. `compression.type` 추가 조정으로 3차 측정
+4. 컨슈머 측 `max.poll.records` 조정으로 4차 측정
+5. 각 단계에서 처리량/지연/오류 로그 비교
 
-```yaml
-# 최고 내구성 (느림)
-spring:
-  kafka:
-    producer:
-      acks: all
-
-# 브로커 설정 (server.properties 또는 토픽 설정)
-# min.insync.replicas=2  (replication.factor=3일 때)
-```
-
-| 설정 조합 | 내구성 | 지연 |
-|---|---|---|
-| `acks=0` | 매우 낮음 | 매우 낮음 |
-| `acks=1` | 중간 (leader 저장) | 낮음 |
-| `acks=all` + `min.insync.replicas=1` | 중간 | 중간 |
-| `acks=all` + `min.insync.replicas=2` | 높음 | 높음 |
-
-**로컬 단일 브로커 환경:** `replication.factor=1`이므로 `acks=all`이어도 ISR=1이라 빠르게 응답한다. 클러스터 환경에서 체감 차이가 난다.
-
----
-
-## 5) 실습: linger.ms 변경 후 배치 크기 비교
-
-### linger.ms=0 (기본)
-```yaml
-spring:
-  kafka:
-    producer:
-      properties:
-        linger.ms: 0
-```
+측정 명령 예시:
 
 ```bash
-./gradlew :kafka-study:bootRun
+docker compose up -d
+./gradlew bootRun
 
-# 빠르게 여러 메시지 발행
-for i in {1..20}; do
+for i in {1..1000}; do
   curl -s -X POST http://localhost:8080/api/messages \
     -H "Content-Type: application/json" \
-    -d "{\"message\":\"msg-$i\"}" &
+    -d "{\"message\":\"msg-$i\"}" > /dev/null
 done
-wait
 ```
 
-### linger.ms=100
-```yaml
-spring:
-  kafka:
-    producer:
-      properties:
-        linger.ms: 100
-```
+<br />
 
-동일한 스크립트로 발행 후 로그에서 `RecordAccumulator` 관련 메시지를 확인한다.
+## 【튜닝 중 흔한 실패 패턴】
 
-**로그 레벨 설정 (DEBUG로 배치 크기 확인):**
-```yaml
-logging:
-  level:
-    org.apache.kafka.clients.producer: DEBUG
-```
+- 프로듀서 배치만 키우고 소비 처리 시간은 안 보면서 `max.poll.interval.ms` 초과
+- 압축만 키우고 CPU 여유를 안 보면서 전체 지연 증가
+- 파티션 수를 늘렸지만 컨슈머 동시성/배포 수를 안 맞춰서 처리량 개선 없음
+- 단일 브로커 로컬 성능 수치를 클러스터 기준으로 그대로 해석
 
-로그에서 `batch.size`, `record-send-total`, `record-size-avg` 메트릭 변화를 관찰한다.
+<br />
 
----
+## 【로컬 환경에서 해석할 때 주의점】
 
-## 6) Spring Boot Actuator로 Kafka 메트릭 확인
+현재 로컬은 단일 브로커 + 단일 노드 실습 환경이다.
 
-```yaml
-management:
-  endpoints:
-    web:
-      exposure:
-        include: metrics
-  metrics:
-    export:
-      enabled: true
-```
+- 복제 비용이 거의 없어서 실제 운영보다 낙관적일 수 있다.
+- 브로커 네트워크 홉이 단순해 지연이 작게 나올 수 있다.
+- ISR/리더 페일오버 비용이 반영되지 않는다.
 
-```bash
-# 주요 프로듀서 메트릭
-curl http://localhost:8080/actuator/metrics/kafka.producer.record-send-rate
-curl http://localhost:8080/actuator/metrics/kafka.producer.batch-size-avg
-curl http://localhost:8080/actuator/metrics/kafka.consumer.fetch-rate
-```
+그래서 로컬 튜닝 결과는 절대값보다 추세 비교 용도로 쓰는 게 맞다.
 
-> Consumer Lag 전용 모니터링은 [Consumer Lag 모니터링](monitoring-consumer-lag)에서 다룬다.
+<br />
+
+## 【정리】
+
+튜닝은 설정 암기가 아니라 병목 순서 확인 작업이다.
+
+- 프로듀서: batch.size, linger.ms, compression.type, buffer.memory
+- 컨슈머: fetch.min.bytes, fetch.max.wait.ms, max.poll.records
+- 운영 판단: 처리량 상승폭과 지연 증가폭을 함께 본다
+
+다음은 랙 지표와 운영 관측으로 이어진다.
+[Consumer Lag 모니터링](monitoring-consumer-lag)
+
+## Reference
+- https://kafka.apache.org/41/generated/producer_config.html
+- https://kafka.apache.org/41/generated/consumer_config.html
