@@ -1,0 +1,40 @@
+# Spring Kafka Wiki
+
+- [Home](Home)
+- [문서 인덱스](README)
+- [문서 로드맵](ROADMAP)
+
+## 시작
+
+- [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project)
+- [로컬 실행 가이드](local-dev-docker-kraft)
+- [Kafka 개요](overview)
+
+## 기본 개념
+
+- [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
+- [Producer 기초](producer)
+- [Consumer 기초](consumer)
+- [키 기반 파티셔닝과 순서 보장](key-partition-ordering)
+- [직렬화/역직렬화](serialization)
+
+## 처리 보장/장애 대응
+
+- [오프셋 커밋 전략](offset-commit-strategies)
+- [컨슈머 리밸런싱](consumer-rebalancing)
+- [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)
+- [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once)
+- [Consumer Lag 모니터링](monitoring-consumer-lag)
+
+## 운영/설계
+
+- [성능 튜닝](performance-tuning)
+- [복제와 ISR](replication-isr)
+- [로그 컴팩션](log-compaction)
+- [Kafka Streams 입문](kafka-streams-intro)
+- [Kafka Connect 입문](kafka-connect-intro)
+- [Redis Streams vs Kafka](redis-streams-vs-kafka)
+
+## 기록
+
+- [Kafka docker-compose 기동 실패](kafka-docker-compose)
