@@ -1,47 +1,105 @@
 # Consumer 기초
 
-Consumer는 Kafka에서 메시지를 읽어서 처리하는 쪽이다.
+Consumer는 토픽에 쌓인 레코드를 읽고 처리한다.
 
-## Consumer Group과 병렬 처리
-- 토픽 파티션 수 ≥ 컨슈머 수일 때 병렬 처리가 잘 된다.
-- 같은 그룹에서는 한 파티션을 동시에 두 컨슈머가 읽지 않는다.
+핵심은 읽기 자체보다 “어디까지 처리 완료로 볼지”를 커밋으로 정확히 남기는 것이다.
 
-## 오프셋 커밋이 중요한 이유
-“언제 오프셋을 커밋하느냐”가 곧 처리 보장(중복/유실)과 연결된다.
+<br />
 
-### 대표적인 전달 보장(Delivery Semantics)
-- **At-most-once**: 커밋을 먼저 하고 처리하면 → 처리 전에 죽으면 유실 가능
-- **At-least-once**: 처리 후 커밋하면 → 커밋 전에 죽으면 재처리되어 중복 가능
-- **Exactly-once**: 가능한 범위가 제한적이고(특히 외부 DB 연동), 트랜잭션 설계가 필요
+## 【현재 프로젝트 Consumer 구성】
 
-실무에서 가장 흔한 기본은 **at-least-once + 멱등 처리**(중복을 받아들이되 안전하게 처리)다.
+설정 기준:
 
-## 리밸런싱(Rebalancing)
-그룹에 컨슈머가 추가/제거되거나 파티션 수가 바뀌면 파티션 배정이 다시 이뤄진다.
-- 처리 중인 메시지가 있으면 “중간에 끊긴 것처럼” 보일 수 있다.
-- 커밋 타이밍/처리 설계가 중요해진다.
+- 그룹 ID 설정(group.id): study-group
+- 오프셋 초기 위치 설정(auto.offset.reset): earliest
+- 리스너 커밋 모드 설정(spring.kafka.listener.ack-mode): MANUAL_IMMEDIATE
 
-### 리밸런싱 트리거 조건
+코드 기준:
 
-| 설정 | 기본값 | 트리거 조건 |
-|---|---|---|
-| `session.timeout.ms` | 45000 (45s) | 이 시간 내 heartbeat가 없으면 브로커가 컨슈머를 죽은 것으로 판단 |
-| `heartbeat.interval.ms` | 3000 (3s) | 컨슈머가 브로커에 “살아있어요” 신호를 보내는 주기 |
-| `max.poll.interval.ms` | 300000 (5min) | `poll()` 호출 간격이 이 시간을 넘으면 그룹에서 제외됨 |
+- 메인 소비: [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- DLT 소비: [DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java)
+- 설정: [application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
 
-**주의**: `heartbeat.interval.ms`는 `session.timeout.ms`의 1/3 이하로 유지하는 것이 권장된다.
+<br />
 
-**`max.poll.interval.ms` 초과**는 처리 시간이 너무 긴 경우 발생한다.
-- 예: `poll()`로 100개를 받아 DB 처리하는 데 6분이 걸리면 → 리밸런싱 트리거
-- 대책: `max.poll.records`를 줄이거나, `max.poll.interval.ms`를 늘리거나, 처리를 비동기화
+## 【커밋 타이밍이 중요한 이유】
 
-> 리밸런싱 알고리즘(Eager vs Cooperative) 비교는 [컨슈머 리밸런싱](consumer-rebalancing)에서 다룬다.
+커밋은 “메시지를 읽었다”가 아니라 “처리를 완료했다”는 기준이어야 한다.
 
-## 이 프로젝트에서 Consumer는 어디인가?
-- 메시지를 받아 로그로 찍는 부분: [kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
-  - `@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")`
+- 처리 전에 커밋하면 유실 위험
+- 처리 후 커밋하면 중복 가능
 
-## 연습 아이디어
-- 컨슈머에서 일부러 예외를 던져보고(처리 실패), 재처리가 어떻게 되는지 관찰하기
-- `auto-offset-reset`을 `earliest`/`latest`로 바꿔서 차이를 체감해보기
+현재 프로젝트는 성공 경로에서만 `ack.acknowledge()`를 호출한다.
+실패 경로는 예외를 던지고 에러 핸들러 재시도/ DLT 경로로 넘긴다.
 
+<br />
+
+## 【Consumer Group과 병렬 처리】
+
+- 파티션 수가 컨슈머 수보다 적으면 일부 컨슈머는 유휴 상태가 된다.
+- 같은 그룹 내에서는 한 파티션을 동시에 두 컨슈머가 처리하지 않는다.
+- key 전략은 파티션 결정과 순서 보장 범위를 직접 바꾼다.
+
+파티션/순서 설계는 아래 문서와 같이 본다.
+[키 기반 파티셔닝과 순서 보장](key-partition-ordering)
+
+<br />
+
+## 【리밸런싱과 처리 지연의 연결】
+
+컨슈머 멤버가 변하거나 poll 간격이 늦어지면 리밸런싱이 발생한다.
+이때 처리 중이던 메시지 구간에서 재처리/지연 체감이 생긴다.
+
+설정으로 직접 연결되는 항목:
+
+- 세션 타임아웃 설정(session.timeout.ms)
+- 하트비트 간격 설정(heartbeat.interval.ms)
+- poll 간격 한도 설정(max.poll.interval.ms)
+
+리밸런싱 상세는 별도 문서로 관리한다.
+[컨슈머 리밸런싱](consumer-rebalancing)
+
+<br />
+
+## 【실습으로 바로 확인하는 흐름】
+
+```bash
+docker compose up -d
+./gradlew bootRun
+```
+
+```bash
+curl -X POST http://localhost:8080/api/messages \
+  -H "Content-Type: application/json" \
+  -d '{"message":"consumer-check","key":"user-1"}'
+
+curl -X POST http://localhost:8080/api/messages \
+  -H "Content-Type: application/json" \
+  -d '{"message":"please fail","key":"user-1"}'
+```
+
+로그에서 확인할 값:
+
+- 메인 리스너 partition/offset
+- 실패 후 재시도/ DLT 전송 여부
+- DLT 리스너에서 원본 파티션/원본 오프셋 헤더
+
+<br />
+
+## 【정리】
+
+Consumer 문서에서 먼저 잡아야 할 건 3가지다.
+
+- 커밋 기준
+- 리밸런싱 조건
+- 실패 레코드 처리 경로
+
+이 세 가지가 맞아야 중복/유실/지연을 같은 언어로 설명할 수 있다.
+
+관련 문서:
+- [오프셋 커밋 전략](offset-commit-strategies)
+- [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)
+
+## Reference
+- https://kafka.apache.org/41/generated/consumer_config.html
+- https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/message-listener-container.html
