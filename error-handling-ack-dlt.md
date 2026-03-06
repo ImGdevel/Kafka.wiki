@@ -1,146 +1,152 @@
 # 오프셋 커밋/재처리 + 에러 핸들링(DLT)
 
-목표: “중복 vs 유실”을 이해하고, Spring Kafka의 `AckMode`와 **Dead Letter Topic(DLT)** 기본 패턴을 체험한다.
+메시지 처리 실패가 났을 때, 이 프로젝트에서 재시도와 커밋과 DLT 전송이 어디서 일어나는지 정리한 문서다.
 
-## 1) 오프셋 커밋과 전달 보장
-- **At-most-once**: 커밋을 먼저 → 처리 전에 죽으면 **유실** 가능
-- **At-least-once(기본)**: 처리 후 커밋 → 커밋 전에 죽으면 **중복** 가능
-- **Exactly-once**: 프로듀서 멱등 + 트랜잭션 + 컨슈머 처리/커밋까지 포함한 설계 필요(아래 “멱등/트랜잭션” 문서에서 다룸 예정)
+핵심 조합은 리스너 커밋 모드 설정(spring.kafka.listener.ack-mode) MANUAL_IMMEDIATE + DefaultErrorHandler + DeadLetterPublishingRecoverer다.
 
-### Spring Kafka `AckMode`(리스너 컨테이너)
-- 기본은 `BATCH`(poll한 레코드 배치 단위 커밋).  
-  환경 설정으로 바꿀 수 있다: `spring.kafka.listener.ack-mode=MANUAL_IMMEDIATE` 등.
-- `MANUAL` 계열을 쓰면 리스너에서 `Acknowledgment.acknowledge()` 호출로 커밋 시점을 직접 제어한다.
+<br />
 
-## 2) 에러 처리와 재시도
-- 리스너에서 예외가 던져지면 `CommonErrorHandler`가 재시도/스킵/DLT 여부를 결정한다.
-- 기본 `DefaultErrorHandler` + `FixedBackOff`(예: 2회 재시도) + `DeadLetterPublishingRecoverer`를 많이 쓴다.
+## 【현재 프로젝트 실패 처리 흐름】
 
-## 3) DLT(Dead Letter Topic) 패턴
-- “여러 번 재시도해도 실패”한 레코드를 다른 토픽(DLT)에 보내서 손실을 막고, 나중에 재처리/분석한다.
-- key/partition/offset 정보가 함께 전달되므로 원본 레코드를 추적할 수 있다.
+```mermaid
+flowchart TD
+  A["메시지 수신"]
+  B["비즈니스 처리"]
+  C{"예외 발생"}
+  D["ack.acknowledge 호출"]
+  E["오프셋 즉시 커밋"]
+  F["CommonErrorHandler 진입"]
+  G["DefaultErrorHandler 재시도"]
+  H{"재시도 한도 초과"}
+  I["DeadLetterPublishingRecoverer 전송"]
+  J["DLT 리스너 소비"]
+  K["DLT 리스너 ack 후 커밋"]
+  N1["재시도 설정 <br /> FixedBackOff(0L, 1)"]
+  N2["DLT 라우팅 <br /> 원본 파티션 유지"]
 
-## 4) 이 프로젝트에 추가한 것들
-- 설정 파일: [kafka-study/src/main/resources/application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
-  - `app.kafka.dlt-topic: study-topic-dlt`
-- 토픽 생성: [infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java) (메인 + DLT 토픽 생성, 파티션 3개)
-- 에러 핸들러: [infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java)
-  - `DefaultErrorHandler` + `DeadLetterPublishingRecoverer` (재시도 1회, 그 후 DLT 전송)
-- 실패 시뮬레이션: [kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
-  - payload에 `"fail"`이 포함되면 예외를 던져서 DLT로 보내지도록 함
-- DLT 소비 로그: [kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java)
-  - DLT에 쌓인 레코드를 별도 로그로 확인
+  A --> B
+  B --> C
+  C --> D
+  D --> E
+  C --> F
+  F --> G
+  G --> H
+  H --> I
+  I --> J
+  J --> K
+  G --> N1
+  I --> N2
 
-## 5) 로컬에서 시나리오 실행
-1) Kafka + 앱 실행
+  classDef primary fill:#f8fafc,stroke:#334155,color:#0f172a,stroke-width:1px
+  classDef accent fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:1px
+  classDef note fill:#eff6ff,stroke:#60a5fa,color:#1e3a8a,stroke-dasharray:3 2
+  class A,B,D,E,F,G,I,J,K primary
+  class C,H accent
+  class N1,N2 note
+```
+
+<br />
+
+## 【설정과 코드 연결】
+
+| 항목 | 현재 값 | 위치 |
+|---|---|---|
+| 리스너 커밋 모드 설정(spring.kafka.listener.ack-mode) | MANUAL_IMMEDIATE | [application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml) |
+| DLT 토픽 설정(app.kafka.dlt-topic) | study-topic-dlt | [application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml) |
+| 메인 토픽/ DLT 토픽 파티션 수 | 둘 다 3 | [KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java) |
+| 실패 시 재시도 후 DLT 전송 | DefaultErrorHandler + DeadLetterPublishingRecoverer | [KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java) |
+| 실패 시뮬레이션 조건 | 메시지에 fail 포함 시 예외 발생 | [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java) |
+| DLT 소비 확인 | 별도 그룹 study-dlt-group로 소비 후 ack | [DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java) |
+
+<br />
+
+## 【재시도 횟수와 전송 시점】
+
+현재 구현은 FixedBackOff(0L, 1)이다.
+
+- 첫 처리 1회 + 재시도 1회까지 시도
+- 재시도 후에도 실패하면 DLT로 전송
+- DLT 전송 대상은 설정값 `app.kafka.dlt-topic` + 원본 파티션 번호
+
+즉, 재시도 정책 기준으로는 처리 시도 최대 2회 구조다.
+
+<br />
+
+## 【커밋 타이밍과 중복/유실 포인트】
+
+현재 리스너는 성공한 레코드만 `ack.acknowledge()`를 호출한다.
+
+- 성공 경로: 처리 완료 후 즉시 커밋
+- 실패 경로: 리스너에서 ack를 호출하지 않고 예외를 던짐
+- 실패 예외는 DefaultErrorHandler가 재시도/복구 경로를 처리
+
+이 구조는 유실을 줄이는 대신, 장애 타이밍에 따라 일부 레코드는 재처리될 수 있다.
+운영에서는 재처리를 허용하고 처리 로직을 멱등하게 만드는 쪽이 안전하다.
+
+<br />
+
+## 【운영에서 바로 확인하는 포인트】
+
+실패 흐름 확인은 아래 두 단계면 충분하다.
+
 ```bash
 docker compose up -d
 ./gradlew bootRun
 ```
-2) 정상 메시지(성공 → 커밋)
+
 ```bash
 curl -X POST http://localhost:8080/api/messages \
   -H "Content-Type: application/json" \
   -d '{"message":"ok"}'
-```
-  - 로그: `Consumed message: ok (key=null, partition=..., offset=...)`
 
-3) 실패 메시지(DLT로 이동)
-```bash
 curl -X POST http://localhost:8080/api/messages \
   -H "Content-Type: application/json" \
   -d '{"message":"please fail"}'
 ```
-  - 로그 흐름:
-    - 리스너에서 예외 → `DefaultErrorHandler`가 재시도 1회
-    - 재시도 후에도 실패 → DLT로 전송
-    - DLT 리스너 로그: `Consumed DLT message: ... (origPartition=..., origOffset=...)`
 
-> 참고: 재시도 횟수/백오프/스킵 조건은 `KafkaErrorHandlerConfig`에서 조정 가능하다.
+로그에서 확인할 값:
 
-## 6) 왜 이런 구조가 중요한가?
-- “실패를 무시하고 커밋”하면 **유실**이지만 중복은 없다.
-- “처리 후 커밋”하면 **중복**은 생길 수 있지만 유실을 막는다.
-- 재시도 + DLT를 쓰면 “최소 1번 + 실패 기록 보존” 패턴을 구현할 수 있다.
-- 운영에서는 DLT 모니터링/재처리(역컨슘 or ETL) 체계를 함께 두어야 한다.
+- 메인 리스너 성공 로그의 파티션/오프셋
+- 재시도 후 DLT 전송 여부
+- DLT 리스너 로그의 원본 파티션/원본 오프셋 헤더 값
 
-## 7) MANUAL_IMMEDIATE AckMode 구현 예시
+DLT 토픽은 `kafka-console-consumer`로 직접 확인할 수 있다.
 
-`spring.kafka.listener.ack-mode=MANUAL_IMMEDIATE`로 설정하면 리스너가 커밋 시점을 직접 제어한다.
-
-### application.yaml 설정
-```yaml
-spring:
-  kafka:
-    listener:
-      ack-mode: MANUAL_IMMEDIATE
+```bash
+kafka-console-consumer \
+  --bootstrap-server localhost:9092 \
+  --topic study-topic-dlt \
+  --from-beginning
 ```
 
-### 리스너 구현 (Acknowledgment 파라미터 추가)
-```java
-@KafkaListener(topics = “${app.kafka.topic}”, groupId = “${spring.kafka.consumer.group-id}”)
-public void listen(String message, Acknowledgment acknowledgment) {
-    try {
-        // 비즈니스 처리
-        process(message);
+<br />
 
-        // 처리 성공 후 커밋
-        acknowledgment.acknowledge();
+## 【@RetryableTopic을 고려하는 시점】
 
-    } catch (RecoverableException e) {
-        // 복구 가능한 예외: 커밋하지 않음 → 재처리
-        log.warn(“처리 실패, 재시도 대기: {}”, message);
+현재 프로젝트는 DefaultErrorHandler 기반이다.
 
-    } catch (Exception e) {
-        // 복구 불가능한 예외: 건너뛰거나 DLT로 보내고 커밋
-        log.error(“처리 불가 메시지, 스킵: {}”, message);
-        acknowledgment.acknowledge(); // 유실을 감수하고 진행
-    }
-}
-```
+@RetryableTopic은 논블로킹 재시도를 제공하고, 재시도 토픽/ DLT 토픽 운영을 프레임워크가 도와준다.
+다만 배치 리스너에는 제약이 있고, 컨테이너 트랜잭션과 함께 쓰는 경우 제약을 먼저 확인해야 한다.
 
-### MANUAL vs MANUAL_IMMEDIATE 차이
-| AckMode | 커밋 타이밍 |
-|---|---|
-| `MANUAL` | `acknowledge()` 호출 → 다음 `poll()` 또는 배치 끝에 커밋 |
-| `MANUAL_IMMEDIATE` | `acknowledge()` 호출 즉시 커밋 |
+지금 구조에서 @RetryableTopic을 검토할 시점은 아래 두 가지다.
 
-**MANUAL_IMMEDIATE**가 더 엄격한 제어가 필요할 때 사용한다.
-처리 도중 장애가 나도 커밋된 메시지는 재처리되지 않는다.
+- 실패가 자주 발생해 메인 컨슈머 지연이 커질 때
+- 재시도 지연(backoff)을 길게 가져가야 할 때
 
-> AckMode 전체 비교는 [오프셋 커밋 전략](offset-commit-strategies)에서 다룬다.
+<br />
 
-## 8) @RetryableTopic — Non-blocking 재시도 (Spring Kafka 2.7+)
+## 【정리】
 
-현재 구현한 `DefaultErrorHandler` 방식은 재시도 중 메인 컨슈머 스레드가 **블로킹**된다.
-`@RetryableTopic`은 재시도 메시지를 별도 토픽으로 라우팅해서 메인 컨슈머를 막지 않는다.
+이 프로젝트의 실패 처리 핵심은 단순하다.
 
-### 비교
+- 성공 메시지는 리스너에서 즉시 커밋
+- 실패 메시지는 에러 핸들러에서 재시도 후 DLT로 분리
+- DLT는 별도 리스너로 관찰하고 재처리 경로를 따로 설계
 
-| | `DefaultErrorHandler` | `@RetryableTopic` |
-|---|---|---|
-| 재시도 중 메인 컨슈머 | **블로킹** (파티션 소비 정지) | **Non-blocking** (메인 파티션 계속 소비) |
-| 재시도 토픽 | 없음 | `topic-retry-0`, `topic-retry-1` 자동 생성 |
-| DLT 연결 | 수동 설정 (`DeadLetterPublishingRecoverer`) | 자동 연결 |
-| 코드 위치 | `@Configuration` 빈 | `@KafkaListener` 메서드에 `@RetryableTopic` 추가 |
+재처리 전략과 커밋 정책은 [오프셋 커밋 전략](offset-commit-strategies)과 같이 봐야 실전 판단이 된다.
 
-### 적용 예시
-
-```java
-@RetryableTopic(
-    attempts = “3”,
-    backoff = @Backoff(delay = 1000, multiplier = 2.0),
-    dltStrategy = DltStrategy.FAIL_ON_ERROR
-)
-@KafkaListener(topics = “${app.kafka.topic}”)
-public void listen(MessagePayload payload) {
-    // “fail” 포함 시 예외 → retry-0 → retry-1 → DLT 순으로 자동 라우팅
-}
-```
-
-> 이 프로젝트에서는 `DefaultErrorHandler` 방식으로 DLT 라우팅을 직접 구현하고 있다.
-> 처리량이 중요한 운영 환경에서는 `@RetryableTopic` 방식이 컨슈머 지연을 줄이는 데 유리하다.
-
-## 9) 추가로 실험해볼 것
-- `FixedBackOff`를 바꿔서 재시도 횟수/지연 체감하기
-- DLT에 쌓인 레코드를 별도 컨슈머 앱에서 읽어 “재처리” 플로우 만들어보기
+## Reference
+- https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html
+- https://docs.spring.io/spring-kafka/docs/current/api/org/springframework/kafka/listener/ContainerProperties.AckMode.html
+- https://docs.spring.io/spring-kafka/reference/retrytopic.html
+- https://kafka.apache.org/documentation/#design_deliverysemantics
