@@ -1,47 +1,102 @@
-# 핵심 개념: 토픽/파티션/복제/오프셋
+# 핵심 개념: 토픽, 파티션, 복제, 오프셋
 
-## 1) Topic(토픽)
-Kafka에서 메시지는 **토픽**에 저장된다. 토픽은 “메시지 분류용 이름”이라고 보면 된다.
+Kafka 개념은 많아 보이지만, 운영에서 실제로 계속 보는 건 토픽/파티션/오프셋/복제 4개다.
 
-예) `study-topic` (이 프로젝트 기본값)
+이 문서는 현재 실습 프로젝트 값과 연결해서 개념을 다시 정리한다.
 
-## 2) Partition(파티션)
-토픽은 여러 **파티션**으로 나뉠 수 있다. 파티션은 내부적으로 “append-only 로그 파일”에 가깝다.
+<br />
 
-### 파티션이 중요한 이유
-- **병렬 처리**: 파티션이 여러 개면 컨슈머도 병렬로 읽을 수 있다.
-- **순서 보장 범위**: Kafka의 순서는 “토픽 전체”가 아니라 **파티션 단위**로만 보장된다.
+## 【토픽과 파티션】
 
-즉, “전체 메시지 순서가 중요하다”면 파티션을 1개로 두거나, **key를 적절히** 써서 같은 key는 같은 파티션으로 가게 해야 한다.
+- 토픽: 메시지 저장 단위 이름
+- 파티션: 토픽 내부 로그 분할 단위
 
-## 3) Key(키)
-Producer는 메시지에 key를 붙일 수 있다.
-- key가 있으면 보통 **같은 key → 같은 파티션**으로 라우팅된다.
-- 같은 파티션에 들어간 레코드는 **순서대로** 읽힌다(단, 재시도/중복/컨슈머 처리 방식에 따라 “체감 순서”가 깨질 수는 있음).
+파티션이 늘어나면 병렬 소비 여지는 늘지만, 순서 보장은 파티션 단위로만 성립한다.
+즉 “전체 토픽 순서”가 아니라 “같은 파티션 안 순서”를 다룬다.
 
-## 4) Replica(복제)와 Leader
-각 파티션은 **복제(replica)**를 둘 수 있다.
-- leader replica: 읽기/쓰기 담당
-- follower replica: leader를 따라 복제
+현재 프로젝트 토픽 설정:
 
-복제를 두는 목적은 장애 대응이다. (단, 로컬 단일 브로커에서는 보통 `replicas=1`)
+- 메인 토픽: partitions(3)
+- DLT 토픽: partitions(3)
 
-## 5) Offset(오프셋)
-각 파티션의 메시지는 0,1,2… 처럼 **오프셋**이 붙는다.  
-컨슈머는 “이 파티션의 몇 번 오프셋까지 읽었는지”를 저장한다(커밋).
+설정 코드:
+- [KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java)
 
-### Consumer Group(컨슈머 그룹)
-컨슈머는 보통 **그룹** 단위로 동작한다.
-- 같은 그룹 안에서는 파티션이 컨슈머들에게 **분배**된다.
-- 그룹이 다르면 같은 메시지를 **각자** 읽는다.
+<br />
 
-## 6) Retention(보관 정책)
-Kafka는 기본적으로 “읽었다고 메시지를 지우는 큐”가 아니다.
-- 일정 시간/용량 정책에 따라 삭제된다.
-- 설정에 따라 **로그 컴팩션(compaction)**으로 “키별 최신 값만 유지” 같은 방식도 가능하다.
+## 【key가 파티션과 순서를 바꾸는 방식】
 
-## 정리
-- 메시지는 토픽에 저장되고, 토픽은 파티션으로 쪼개진다.
-- 순서는 파티션 단위로만 보장된다.
-- 컨슈머는 오프셋을 커밋해서 “어디까지 읽었는지”를 기억한다.
+Producer가 key를 넣으면 같은 key는 보통 같은 파티션으로 라우팅된다.
+그래서 key 설계는 곧 순서 보장 범위 설계다.
 
+- key 있음: 엔티티 단위 순서 유지에 유리
+- key 없음: 분산은 쉬워지지만 엔티티 단위 추적이 약해짐
+
+이 프로젝트도 MessageRequest.key를 받아 그대로 발행 경로에 전달한다.
+- [MessageController.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/web/MessageController.java)
+- [KafkaMessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java)
+
+<br />
+
+## 【복제와 리더】
+
+복제는 장애 시 데이터 보존을 위한 장치다.
+
+- 리더 복제본: 읽기/쓰기 기준
+- 팔로워 복제본: 리더를 따라가며 복제
+- ISR: 리더와 동기 상태 복제본 집합
+
+현재 실습은 replicas(1)이라 복제 내구성 실험에는 한계가 있다.
+로컬 결과를 운영 내구성 지표로 그대로 해석하면 안 되는 이유가 여기 있다.
+
+<br />
+
+## 【오프셋과 커밋】
+
+오프셋은 “메시지 번호”가 아니라 “파티션 로그 위치”다.
+컨슈머 커밋은 “어디까지 처리 완료로 볼지”를 기록하는 동작이다.
+
+현재 프로젝트는 리스너 커밋 모드 설정(spring.kafka.listener.ack-mode)으로 MANUAL_IMMEDIATE를 사용한다.
+성공 레코드만 ack를 호출하고, 실패 레코드는 에러 핸들러 재시도/ DLT로 넘긴다.
+
+관련 코드:
+- [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- [KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java)
+
+<br />
+
+## 【Consumer Group에서 실제로 벌어지는 일】
+
+- 같은 그룹 안에서는 파티션을 나눠 가진다.
+- 그룹 멤버 변화가 생기면 리밸런싱이 일어난다.
+- 리밸런싱 동안 처리 지연/재처리 체감이 생길 수 있다.
+
+결국 그룹 설계는 “병렬 처리량”과 “안정적인 커밋 시점”을 같이 맞추는 작업이다.
+
+<br />
+
+## 【현재 값으로 빠르게 확인할 체크리스트】
+
+- 토픽 파티션 수: 3인지
+- 컨슈머 그룹 ID: study-group인지
+- key 전달 여부에 따라 파티션 분배가 어떻게 달라지는지
+- 실패 메시지에서 DLT로 넘어가는지
+
+이 네 가지가 맞으면 핵심 개념은 코드로 확인된 상태다.
+
+<br />
+
+## 【정리】
+
+핵심 개념은 따로 놀지 않는다.
+
+- 토픽/파티션: 병렬성과 순서 범위
+- key: 파티션 라우팅 기준
+- 복제/ISR: 내구성 기준
+- 오프셋/커밋: 처리 완료 기준
+
+이 네 개를 같이 잡아야 운영에서 지연/중복/유실을 설명할 수 있다.
+
+## Reference
+- https://kafka.apache.org/documentation/
+- https://kafka.apache.org/41/generated/consumer_config.html
