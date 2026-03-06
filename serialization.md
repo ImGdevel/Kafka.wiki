@@ -1,199 +1,122 @@
-# 직렬화/역직렬화
+# 직렬화와 역직렬화
 
-목표: Kafka가 메시지를 bytes로 저장하는 이유를 이해하고, 이 프로젝트에서 String → JSON 객체로 직렬화를 변경하는 실습을 한다.
+Kafka에는 바이트만 저장된다.
 
----
+그래서 프로듀서 직렬화 설정과 컨슈머 역직렬화 설정이 맞지 않으면, 소비 단계에서 바로 실패한다.
 
-## 1) Kafka에서 직렬화가 중요한 이유
+<br />
 
-Kafka는 메시지를 **바이트 배열(byte[])**로 저장한다.
-직렬화(Serialization)는 객체 → bytes, 역직렬화(Deserialization)는 bytes → 객체 변환이다.
+## 【현재 프로젝트 직렬화 구성】
 
-**잘못된 직렬화의 문제:**
-- 프로듀서와 컨슈머가 다른 포맷을 쓰면 역직렬화 실패
-- 스키마 변경 시 하위 호환성 깨짐
-- 타입 정보가 없으면 수신 측에서 해석 불가
+application.yaml 기준 값:
 
----
+- 키 직렬화: StringSerializer
+- 값 직렬화: JsonSerializer
+- 키 역직렬화: StringDeserializer
+- 값 역직렬화: JsonDeserializer
+- JSON 신뢰 패키지 설정(spring.json.trusted.packages): com.study.messaging.dto
+- JSON 기본 타입 설정(spring.json.value.default.type): com.study.messaging.dto.MessagePayload
 
-## 2) 직렬화 방식 비교
+설정 위치:
+- [application.yaml](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/resources/application.yaml)
 
-### StringSerializer / StringDeserializer
+DTO 타입:
+- [MessagePayload.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/messaging/dto/MessagePayload.java)
 
-가장 단순하다. 이 프로젝트의 현재 방식이다.
+<br />
 
-```yaml
-spring:
-  kafka:
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-    consumer:
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-```
+## 【발행과 소비에서 타입이 맞는 지점】
 
-- 장점: 단순, 디버깅 쉬움 (콘솔에서 바로 읽힘)
-- 단점: 타입 정보 없음, 복잡한 객체를 수동으로 JSON 변환해야 함
+- 발행: MessagePayload 객체를 전송
+- 소비: ConsumerRecord<String, MessagePayload>로 수신
 
-### JsonSerializer / JsonDeserializer (Spring Kafka)
+관련 코드:
+- [KafkaMessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java)
+- [MessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/MessageListener.java)
+- [DltMessageListener.java](https://github.com/ImGdevel/spring_kafka/blob/main/kafka-study/src/main/java/com/study/kafka/messaging/DltMessageListener.java)
 
-객체를 Jackson으로 직렬화한다.
+<br />
 
-```yaml
-spring:
-  kafka:
-    producer:
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "com.study.messaging.dto"
-        spring.json.value.default.type: com.study.messaging.dto.MessageRequest
-```
+## 【이 구성이 필요한 이유】
 
-- 장점: 객체 직접 발행/소비, 타입 안전
-- 단점: 타입 정보가 헤더에 포함되어 크기 증가, 수신 측에서 같은 클래스 필요
+### 키는 문자열 그대로 유지
 
-### ByteArraySerializer / ByteArrayDeserializer
+키는 파티션 결정과 순서 보장에 쓰이고, 문자열이면 운영 중 확인이 쉽다.
 
-원시 바이트를 직접 다룰 때 사용한다. Avro, Protobuf 등과 조합한다.
+### 값은 JSON 객체로 전달
 
----
+메시지 본문은 DTO로 다루는 쪽이 코드 안정성이 높다.
+String 기반 수동 파싱보다 리스너 시그니처가 명확해진다.
 
-## 3) Avro + Schema Registry (개념 소개)
+### trusted.packages와 default.type
 
-Avro는 스키마를 별도 레지스트리(Confluent Schema Registry)에 등록하고,
-메시지에는 스키마 ID만 포함시켜 크기를 줄이는 방식이다.
+JsonDeserializer는 신뢰할 패키지를 제한해야 한다.
+기본 타입을 맞춰두면 헤더 타입 정보가 없거나 달라도 수신 타입을 고정하기 쉽다.
 
-```
-[Avro 직렬화 흐름]
-프로듀서 → 스키마 등록(최초 1회) → 메시지 = [magic byte][schema-id][avro bytes]
-컨슈머  → schema-id로 레지스트리 조회 → 역직렬화
-```
+<br />
 
-**장점**: 스키마 진화(필드 추가/삭제) 관리, 하위 호환성 강제
-**단점**: Schema Registry 인프라 필요, 설정 복잡도 증가
-
-이 프로젝트에서는 Schema Registry를 설치하지 않으므로 개념 이해에 그친다.
-
----
-
-## 4) 실습: String → JSON 객체 직렬화로 변경
-
-이 프로젝트에서 `MessagePayload` DTO를 JSON으로 직렬화해 발행/소비한다.
-
-### 4-1. MessagePayload DTO
-
-```java
-// infra-message-queue/src/main/java/com/study/messaging/dto/MessagePayload.java
-package com.study.messaging.dto;
-
-public record MessagePayload(String message) {}
-```
-
-### 4-2. application.yaml 수정 (kafka-study)
-
-```yaml
-spring:
-  kafka:
-    producer:
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "com.study.messaging.dto"
-        spring.json.value.default.type: com.study.messaging.dto.MessagePayload
-```
-
-### 4-3. KafkaMessagePublisher 수정
-
-트랜잭션 프로듀서(`transaction-id-prefix` 설정)와 함께 사용하는 경우 `KafkaTemplate<Object, Object>` 타입을 사용해야 한다. `KafkaTemplate<String, MessagePayload>` 타입으로 선언하면 스프링이 의존성을 주입하지 못하는 경우가 있다.
-
-```java
-// infra-message-queue/.../kafka/KafkaMessagePublisher.java
-@Service
-@ConditionalOnProperty(name = "app.mq.type", havingValue = "kafka", matchIfMissing = true)
-public class KafkaMessagePublisher implements MessagePublisher {
-
-    private final KafkaTemplate<Object, Object> kafkaTemplate;
-    private final String topic;
-
-    @Override
-    public void publish(String message, String key) {
-        MessagePayload payload = new MessagePayload(message);
-        kafkaTemplate.executeInTransaction(ops -> {
-            if (key == null || key.isBlank()) {
-                ops.send(topic, payload);
-            } else {
-                ops.send(topic, key, payload);
-            }
-            return null;
-        });
-    }
-}
-```
-
-> `transaction-id-prefix` 설정 시 모든 `send()`가 트랜잭션 컨텍스트 안에 있어야 한다.
-> 자세한 내용은 [멱등 프로듀서 & EOS](idempotent-producer-exactly-once) 참고.
-
-### 4-4. MessageListener / DltMessageListener 수정
-
-```java
-// MessageListener.java
-@KafkaListener(topics = "${app.kafka.topic}", groupId = "${spring.kafka.consumer.group-id}")
-public void listen(ConsumerRecord<String, MessagePayload> record, Acknowledgment ack) {
-    String message = record.value().message();
-    if (message != null && message.contains("fail")) {
-        throw new IllegalStateException("실패를 시뮬레이션한 메시지: " + message);
-    }
-    log.info("메시지 소비 완료: value={}, partition={}, offset={}",
-        message, record.partition(), record.offset());
-    ack.acknowledge();
-}
-```
-
-### 4-5. KafkaErrorHandlerConfig 수정
-
-DLT 전송에 사용하는 `KafkaTemplate`도 타입을 맞춰야 한다.
-
-```java
-@Bean
-CommonErrorHandler commonErrorHandler(KafkaTemplate<Object, Object> kafkaTemplate, ...) {
-    DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate, ...);
-    return new DefaultErrorHandler(recoverer, new FixedBackOff(0L, 1));
-}
-```
-
-### 4-6. 동작 확인
+## 【실습으로 확인하는 최소 절차】
 
 ```bash
 docker compose up -d
-java -jar kafka-study/build/libs/kafka-study-*.jar --server.port=8082
+./gradlew bootRun
+```
 
-# 정상 메시지
-curl -X POST http://localhost:8082/api/messages \
+```bash
+curl -X POST http://localhost:8080/api/messages \
   -H "Content-Type: application/json" \
-  -d '{"message":"hello-json","key":null}'
+  -d '{"message":"hello-json","key":"user-1"}'
 ```
 
-소비자 로그:
-```
-메시지 소비 완료: value=hello-json, key=null, partition=1, offset=35
-```
+정상 동작이면 리스너 로그에서 아래를 함께 확인한다.
 
-Kafka 브로커에 저장된 실제 바이트를 보면 JSON 형식으로 저장된 것을 확인할 수 있다:
-```json
-{"message":"hello-json"}
-```
+- value: DTO 내부 message 값
+- key: 전송한 key 값
+- partition / offset
 
----
+<br />
 
-## 5) 직렬화 선택 기준
+## 【실패가 자주 나는 지점】
 
-| 상황 | 권장 직렬화 |
-|---|---|
-| 빠른 프로토타입, 간단한 텍스트 | `StringSerializer` |
-| 자바 객체를 주고받는 서비스 | `JsonSerializer` |
-| 다른 언어 서비스와 연동 | `JsonSerializer` 또는 Avro |
-| 스키마 진화 관리가 중요한 대규모 시스템 | Avro + Schema Registry |
+### trusted.packages 누락
+
+- JsonDeserializer가 타입 신뢰 검증에서 실패한다.
+- 증상: 역직렬화 예외로 리스너 진입 전 실패
+
+### default.type 오타 또는 타입 불일치
+
+- MessagePayload가 아닌 타입으로 파싱을 시도해 실패한다.
+- 증상: payload 필드 접근 전에 역직렬화 예외
+
+### producer/consumer 포맷 불일치
+
+- 프로듀서는 JSON, 컨슈머는 String 역직렬화처럼 포맷이 다르면 깨진다.
+
+<br />
+
+## 【트랜잭션 설정과의 연결점】
+
+이 프로젝트는 transaction-id-prefix를 사용해 트랜잭션 발행을 켜둔 상태다.
+그래서 발행 코드는 executeInTransaction 경계 안에서 직렬화가 수행된다.
+
+직렬화 자체는 트랜잭션을 보장하지 않지만, 트랜잭션 안에서 실패하면 해당 발행 단위는 abort 경로로 간다.
+
+EOS 전체 맥락은 다음 문서와 같이 본다.
+[멱등 프로듀서와 EOS 트랜잭션](idempotent-producer-exactly-once)
+
+<br />
+
+## 【정리】
+
+직렬화 문서는 설정 나열보다 타입 일치 확인이 핵심이다.
+
+- producer value serializer와 consumer value deserializer가 같은 포맷인지
+- trusted.packages와 default.type이 실제 DTO와 맞는지
+- 리스너 시그니처가 DTO 타입과 맞는지
+
+여기서 어긋나면 메시지는 브로커에 들어가도 소비 단계에서 바로 막힌다.
+
+## Reference
+- https://docs.spring.io/spring-kafka/reference/kafka/serdes.html
+- https://kafka.apache.org/41/generated/producer_config.html
+- https://kafka.apache.org/41/generated/consumer_config.html
