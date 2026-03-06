@@ -1,109 +1,89 @@
 # Kafka Connect 입문
 
-목표: 코드 없이 외부 시스템과 Kafka를 연결하는 Kafka Connect의 역할을 이해하고, FileStream Source Connector로 로컬 파일을 Kafka 토픽으로 읽어오는 실습을 한다.
+Kafka Connect는 외부 시스템과 Kafka 사이의 데이터 이동을 “코드 작성”보다 “연결 파이프라인 운영” 관점에서 다룰 때 선택하는 도구다.
 
----
+이 저장소 기준으로는 아직 Connect를 상시 운영하지 않는다.
+그래서 이 문서는 도입 판단 기준과 로컬 검증 절차를 짧게 정리한다.
 
-## 1) Kafka Connect 역할
+<br />
 
-Kafka Connect는 외부 시스템 ↔ Kafka 간 데이터 이동을 **설정만으로** 구현하는 프레임워크다.
+## 【언제 Connect를 쓰고, 언제 애플리케이션 코드를 쓰는가】
+
+Connect를 우선 검토하는 경우:
+- 외부 시스템 연동이 반복적이고, 로직보다 안정적 수집/적재가 중요한 경우
+- 소스/싱크가 늘어날 가능성이 크고 운영 API로 제어해야 하는 경우
+- 오프셋, 재시도, 태스크 분산 같은 운영 기능을 프레임워크에 맡기고 싶은 경우
+
+애플리케이션 코드를 유지하는 경우:
+- 메시지 처리 과정에 비즈니스 규칙이 깊게 들어가는 경우
+- 트랜잭션 경계가 서비스 로직과 강하게 결합된 경우
+- 커넥터 설정만으로 표현하기 어려운 분기/보상 로직이 필요한 경우
+
+<br />
+
+## 【Connect 내부 구성에서 먼저 보는 항목】
 
 ```mermaid
 flowchart LR
-  A["MySQL / PostgreSQL"] --> K["Kafka Topic"]
-  B["File / REST API"] --> K
-  C["Debezium CDC"] --> K
-  K --> S1["S3 / Elasticsearch"]
-  K --> S2["BigQuery / HDFS"]
-  K --> S3["JDBC / Redis"]
-  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
-  classDef surface fill:#e5e7eb,stroke:#9ca3af,color:#1f2937;
-  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
-  class A,B,C surface;
-  class K primary;
-  class S1,S2,S3 accent;
+  C1["외부 시스템"]
+  C2["Connector"]
+  C3["Task"]
+  C4["Kafka Topic"]
+  C5["Offset / Config / Status 내부 토픽"]
+
+  C1 --> C2
+  C2 --> C3
+  C3 --> C4
+  C2 --> C5
+
+  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  class C1,C4 primary
+  class C2,C3,C5 accent
 ```
 
-**직접 프로듀서/컨슈머 코드를 짜는 것과의 차이:**
-- 재시도, 오프셋 관리, 스케일 아웃을 Connect 프레임워크가 처리
-- 설정(JSON)만으로 파이프라인 구성 가능
-- 운영 중 커넥터 추가/삭제 가능 (REST API)
+핵심은 Connector와 Task를 운영 단위로 분리해 보는 것이다.
 
----
+- Connector: 연결 정의와 설정 단위
+- Task: 실제 병렬 실행 단위
+- 내부 토픽: 설정/오프셋/상태 저장소
 
-## 2) 실행 모드
+Distributed 모드에서는 내부 토픽 품질이 전체 안정성을 좌우한다.
 
-| 모드 | 용도 | 설정 방법 |
-|---|---|---|
-| **Standalone** | 단일 프로세스, 개발/테스트 | properties 파일 |
-| **Distributed** | 클러스터, 프로덕션 | REST API로 설정 관리 |
+<br />
 
----
+## 【실무에서 먼저 고정하는 설정 포인트】
 
-## 3) 대표 커넥터
+- 내부 설정 토픽(connect-configs), 오프셋 토픽(connect-offsets), 상태 토픽(connect-status)의 복제 계수
+- Converter 설정(문자열/JSON/Avro 등)과 스키마 정책
+- tasks.max 값과 파티션 수의 균형
+- 오류 허용 정책(errors.tolerance)과 실패 레코드 처리 정책
 
-| 커넥터 | 방향 | 용도 |
-|---|---|---|
-| **Debezium MySQL/PostgreSQL** | Source | CDC(변경 데이터 캡처), binlog/WAL 기반 |
-| **JDBC Source** | Source | DB 테이블 폴링 |
-| **FileStream Source** | Source | 파일 → Kafka (테스트용) |
-| **S3 Sink** | Sink | Kafka → S3 (데이터 레이크) |
-| **JDBC Sink** | Sink | Kafka → DB |
-| **Elasticsearch Sink** | Sink | Kafka → Elasticsearch |
+개발 환경에서는 복제 계수를 1로 두는 경우가 많지만, 운영에서는 브로커 장애 전파를 반드시 고려한다.
 
----
+<br />
 
-## 4) 실습: docker-compose에 Kafka Connect 추가
+## 【현재 저장소 기준 로컬 검증 순서】
 
-### 4-1. docker-compose.yml 수정
+적용 위치:
+- [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)
 
-```yaml
-# docker-compose.yml에 아래 서비스 추가
-  kafka-connect:
-    image: confluentinc/cp-kafka-connect:7.5.0
-    ports:
-      - "8083:8083"
-    environment:
-      CONNECT_BOOTSTRAP_SERVERS: kafka:29092
-      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
-      CONNECT_GROUP_ID: connect-cluster
-      CONNECT_CONFIG_STORAGE_TOPIC: connect-configs
-      CONNECT_OFFSET_STORAGE_TOPIC: connect-offsets
-      CONNECT_STATUS_STORAGE_TOPIC: connect-status
-      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
-      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
-      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
-      CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
-      CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.storage.StringConverter
-      CONNECT_PLUGIN_PATH: /usr/share/java
-    volumes:
-      - /tmp/kafka-connect-data:/tmp/kafka-connect-data
-    depends_on:
-      - kafka
-```
+로컬 검증 흐름:
 
-> 이 프로젝트의 [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)은 내부 네트워크에서 `kafka:29092`로 브로커에 접근한다. 기존 설정을 먼저 확인한다.
-
-### 4-2. Kafka Connect 기동 확인
+1. Connect 워커 기동
 
 ```bash
 docker compose up -d kafka-connect
-
-# REST API 응답 확인 (30초~1분 소요)
 curl http://localhost:8083/
-
-# 설치된 플러그인 목록
-curl http://localhost:8083/connector-plugins | python3 -m json.tool
 ```
 
-### 4-3. 감시할 파일 생성
+2. 플러그인 확인
 
 ```bash
-mkdir -p /tmp/kafka-connect-data
-echo "첫 번째 줄" > /tmp/kafka-connect-data/test.txt
+curl http://localhost:8083/connector-plugins
 ```
 
-### 4-4. FileStream Source Connector 등록
+3. FileStream Source 등록 후 토픽 유입 확인
 
 ```bash
 curl -X POST http://localhost:8083/connectors \
@@ -111,7 +91,7 @@ curl -X POST http://localhost:8083/connectors \
   -d '{
     "name": "file-source-connector",
     "config": {
-      "connector.class": "FileStreamSource",
+      "connector.class": "org.apache.kafka.connect.file.FileStreamSourceConnector",
       "tasks.max": "1",
       "file": "/tmp/kafka-connect-data/test.txt",
       "topic": "file-topic"
@@ -119,7 +99,7 @@ curl -X POST http://localhost:8083/connectors \
   }'
 ```
 
-### 4-5. 토픽에서 메시지 확인
+4. 컨슈머로 결과 확인
 
 ```bash
 docker exec -it kafka kafka-console-consumer.sh \
@@ -128,67 +108,32 @@ docker exec -it kafka kafka-console-consumer.sh \
   --from-beginning
 ```
 
-### 4-6. 파일에 줄 추가 → 실시간 확인
+이 정도까지 확인되면 Connect 워커, 커넥터 등록, 토픽 유입 경로가 정상이라는 판단 근거가 된다.
 
-```bash
-echo "두 번째 줄" >> /tmp/kafka-connect-data/test.txt
-echo "세 번째 줄" >> /tmp/kafka-connect-data/test.txt
-```
+<br />
 
-컨슈머 터미널에서 새 줄이 실시간으로 출력되어야 한다.
+## 【운영 시점 체크 포인트】
 
----
+- 재시작 이후에도 오프셋이 이어지는지
+- 커넥터 상태가 FAILED로 전환되는 패턴이 있는지
+- 입력 시스템 지연이 커질 때 Task 수 조정으로 회복 가능한지
+- 데이터 포맷 변경 시 Converter/스키마 충돌이 발생하는지
 
-## 5) Connector 관리 REST API
+Connect는 “코드 없는 연동”이 아니라 “운영 대상이 늘어나는 구조”라는 관점으로 보는 편이 맞다.
 
-```bash
-# 커넥터 목록
-curl http://localhost:8083/connectors
+<br />
 
-# 커넥터 상태 확인
-curl http://localhost:8083/connectors/file-source-connector/status
+## 【Streams와 경계】
 
-# 커넥터 일시 중지
-curl -X PUT http://localhost:8083/connectors/file-source-connector/pause
+- Connect: 시스템 간 데이터 이동 중심
+- Streams: Kafka 내부 스트림 가공/집계 중심
 
-# 커넥터 재개
-curl -X PUT http://localhost:8083/connectors/file-source-connector/resume
+스트림 변환이 본질이면 [Kafka Streams 입문](kafka-streams-intro),
+연동 자동화가 본질이면 Connect가 맞다.
 
-# 커넥터 삭제
-curl -X DELETE http://localhost:8083/connectors/file-source-connector
-```
+<br />
 
----
-
-## 6) Debezium CDC 개념 (심화 참고)
-
-Debezium은 DB의 변경 로그(MySQL binlog, PostgreSQL WAL)를 읽어 Kafka에 발행하는 Source Connector다.
-
-```mermaid
-flowchart LR
-  M["MySQL binlog"] --> D["Debezium Source Connector"]
-  D --> T["Kafka Topic: orders.insert / orders.update / orders.delete"]
-  classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937;
-  classDef surface fill:#e5e7eb,stroke:#9ca3af,color:#1f2937;
-  classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937;
-  class M surface;
-  class D primary;
-  class T accent;
-```
-
-INSERT/UPDATE/DELETE 이벤트가 각각 토픽으로 발행된다.
-이를 소비해 Elasticsearch를 동기화하거나 이벤트 소싱 패턴을 구현한다.
-
-실습이 필요하면 [docker-compose.yml](https://github.com/ImGdevel/spring_kafka/blob/main/docker-compose.yml)에 MySQL + Debezium Connector 이미지를 추가한다.
-
----
-
-## 요약
-
-| 항목 | Kafka Connect | 직접 프로듀서/컨슈머 |
-|---|---|---|
-| 개발 필요 | 설정 파일만 | 코드 작성 |
-| 오프셋 관리 | 자동 | 직접 |
-| 확장성 | Distributed 모드로 수평 확장 | 직접 구현 |
-| 커스텀 로직 | 제한적 (SMT 변환만 가능) | 자유롭게 |
-| 적합한 용도 | 표준 데이터 파이프라인 | 비즈니스 로직이 있는 소비 |
+## Reference
+- https://kafka.apache.org/documentation/#connect
+- https://kafka.apache.org/quickstart
+- https://kafka.apache.org/41/generated/connect_config.html
