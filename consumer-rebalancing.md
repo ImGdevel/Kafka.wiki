@@ -25,26 +25,36 @@ Consumer Group 내 파티션 소유권이 바뀌는 순간을 정리한 기록�
 flowchart TD
   C1["컨슈머 처리"]
   C2{"변경 이벤트 감지"}
+  C9["멤버 변경 또는 파티션 변경"]
+  C10["poll 지연 초과"]
   C3["리밸런싱 시작"]
   C4{"할당 전략"}
+  C11["Eager 분기"]
+  C12["Cooperative 분기"]
   C5["Eager <br /> 전체 반납"]
   C6["Cooperative <br /> 필요분 반납"]
   C7["전체 재할당 후 재개"]
   C8["부분 이동 후 계속 처리"]
 
   C1 --> C2
-  C2 -->|"멤버 변경 또는 파티션 변경"| C3
-  C2 -->|"poll 지연 초과"| C3
+  C2 --> C9
+  C2 --> C10
+  C9 --> C3
+  C10 --> C3
   C3 --> C4
-  C4 -->|"Eager"| C5
-  C4 -->|"Cooperative"| C6
+  C4 --> C11
+  C4 --> C12
+  C11 --> C5
+  C12 --> C6
   C5 --> C7
   C6 --> C8
 
   classDef primary fill:#e5e7eb,stroke:#1f2937,color:#1f2937,stroke-width:1px
   classDef accent fill:#9ca3af,stroke:#1f2937,color:#1f2937,stroke-width:1px
+  classDef note fill:#e5e7eb,stroke:#1f2937,color:#1f2937,stroke-dasharray: 3 2
   class C1,C3,C7,C8 primary
   class C2,C4,C5,C6 accent
+  class C9,C10,C11,C12 note
 ```
 
 <br />
