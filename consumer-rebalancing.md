@@ -4,7 +4,7 @@ Consumer Group 내 파티션 소유권이 바뀌는 순간을 정리한 기록�
 
 브로커가 파티션 배정도를 다시 정하는 동안에는 동일 토픽의 메시지 처리 흐름이 순간적으로 끊기거나 재처리 구간이 생긴다.
 
-<br>
+<br />
 
 ## 【리밸런싱이 시작되는 시점】
 
@@ -34,7 +34,7 @@ flowchart TD
   F --> H[필요 분만 이동 후 계속 소비]
 ```
 
-<br>
+<br />
 
 ## 【트리거별 핵심 설정】
 
@@ -51,7 +51,7 @@ flowchart TD
 `group.instance.id`를 고정하면 불필요한 멤버 이탈을 줄일 수 있지만, 브로커/클라이언트 버전에 따라 동작 범위가 다르다.
 프로젝트에서 지금은 동적 멤버 방식이라 테스트 단에서 재할당 타이밍을 먼저 본다.
 
-<br>
+<br />
 
 ## 【Eager와 Cooperative 동작 차이】
 
@@ -78,7 +78,7 @@ flowchart LR
 
 운영 기준은 단순함보다 안정성이 먼저다. 파티션 수가 많은 구조일수록 Cooperative 쪽에서 재처리 구간이 덜 흔들린다.
 
-<br>
+<br />
 
 ## 【이 프로젝트에서의 리밸런싱 설정】
 
@@ -94,7 +94,7 @@ flowchart LR
 적용 위치:
 - [KafkaErrorHandlerConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaErrorHandlerConfig.java)
 
-<br>
+<br />
 
 ## 【리밸런싱 직전/직후가 흔들리는 포인트】
 
@@ -107,7 +107,7 @@ flowchart LR
 - 리스너 어노테이션 계열의 리밸런스 콜백 지원 (`ConsumerAwareRebalanceListener`, `onPartitionsRevoked`, `onPartitionsAssigned`)
 - Spring Kafka 에러 처리 체인에서 `Acknowledgment` 기반 manual commit와 DLT 핸들러의 역할 분리
 
-<br>
+<br />
 
 ## 【운영 점검 명령 정리】
 
@@ -123,7 +123,7 @@ flowchart LR
 - 리스너에서 `Consumed message` 로그와 offset 이동 추적 로그
 - DLT 전송 로그가 있으면 실패 분기의 분기점 확인
 
-<br>
+<br />
 
 ## 【오프셋 커밋과 장애 처리의 연결】
 
