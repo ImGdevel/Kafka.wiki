@@ -1,128 +1,102 @@
 # 로그 컴팩션
 
-목표: `cleanup.policy=delete`와 `compact`의 차이를 이해하고, 최신 상태만 유지하는 패턴을 실습한다.
+로그 컴팩션은 “키별 최신 상태”를 남기는 정책이다.
 
----
+이 문서는 delete 보존 정책과 compact 보존 정책의 차이를 실습 중심으로 정리한다.
 
-## 1) Kafka 로그 보존 정책
+<br />
 
-Kafka 토픽에 메시지가 쌓이면 두 가지 방식으로 오래된 데이터를 정리할 수 있다.
+## 【delete 와 compact 차이】
 
-| 정책 | 설정 | 동작 |
-|---|---|---|
-| **Delete** | `cleanup.policy=delete` | 시간(`retention.ms`) 또는 크기(`retention.bytes`) 기준으로 오래된 세그먼트 삭제 |
-| **Compact** | `cleanup.policy=compact` | 같은 key의 이전 값을 제거하고 **최신 값만** 유지 |
-| **둘 다** | `cleanup.policy=delete,compact` | 컴팩션 후 오래된 세그먼트도 삭제 |
+- delete 정책(cleanup.policy=delete): 시간/용량 기준으로 세그먼트 삭제
+- compact 정책(cleanup.policy=compact): 같은 key의 최신 레코드 중심으로 정리
+- 혼합 정책(cleanup.policy=delete,compact): 최신 상태를 남기면서 오래된 세그먼트도 정리
 
----
+핵심은 “이벤트 히스토리 보존”이 필요한지, “최신 상태 복원”이 필요한지다.
 
-## 2) 로그 컴팩션 동작 원리
+<br />
 
-### Dirty / Clean 세그먼트
+## 【컴팩션이 잘 맞는 데이터】
 
-```
-[로그 세그먼트 구조]
+- 사용자 설정값 최신본
+- 서비스별 feature flag 상태
+- 캐시 복구용 상태 스냅샷
 
-Clean 영역 (이미 컴팩션됨)     Dirty 영역 (아직 컴팩션 안 됨)
-─────────────────────────────  ────────────────────────────
-key=A → value=v1              key=B → value=v2
-key=B → value=v1              key=A → value=v3
-                               key=C → value=v1
-                               key=B → value=v3  ← 최신
-```
+반대로 모든 이력 보존이 중요한 감사 로그/분석 로그에는 delete 정책이 더 맞다.
 
-컴팩션 후:
-```
-key=A → value=v3  (최신)
-key=B → value=v3  (최신)
-key=C → value=v1  (최신)
-```
+<br />
 
-### 컴팩션 타이밍 설정
+## 【Tombstone 레코드 의미】
 
-| 설정 | 기본값 | 역할 |
-|---|---|---|
-| `min.cleanable.dirty.ratio` | 0.5 | dirty / (dirty + clean) 비율이 이 이상이면 컴팩션 시작 |
-| `segment.ms` | 604800000 (7일) | 세그먼트를 강제로 닫는 주기 |
-| `min.compaction.lag.ms` | 0 | 레코드가 최소 이 시간 이후에 컴팩션 대상이 됨 |
+compact 토픽에서는 value를 null로 보내면 tombstone으로 취급한다.
+해당 키를 삭제된 상태로 표시하고, 이후 정리 과정에서 제거될 수 있다.
 
----
+즉, “키 삭제 이벤트”를 표현하는 표준 방법이다.
 
-## 3) Tombstone 레코드 (키 삭제)
+<br />
 
-**value=null** 인 레코드를 보내면 해당 키를 "삭제됨"으로 표시한다.
+## 【현재 프로젝트와 연결해서 볼 포인트】
 
-```java
-// 키 삭제 (tombstone)
-kafkaTemplate.send("compacted-topic", "user-123", null);
-```
+기본 토픽 study-topic은 실습용 일반 토픽이고, 코드에서 compaction 토픽을 따로 생성하지는 않는다.
 
-컴팩션 시 tombstone 레코드는 일정 시간(`delete.retention.ms`) 후 완전히 제거된다.
-그 전까지는 컨슈머가 key=삭제됨을 감지할 수 있다.
+- 토픽 생성 코드: [KafkaConfig.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/config/KafkaConfig.java)
+- 발행 코드: [KafkaMessagePublisher.java](https://github.com/ImGdevel/spring_kafka/blob/main/infra-message-queue/src/main/java/com/study/kafka/infra/kafka/KafkaMessagePublisher.java)
 
----
+그래서 compaction 실험은 별도 토픽을 CLI로 만들어서 보는 것이 정확하다.
 
-## 4) 활용 사례: Event Sourcing Lite 패턴
+<br />
 
-로그 컴팩션은 "각 키의 최신 상태"를 Kafka 자체에 저장하는 패턴에 적합하다.
-
-**예시: 사용자 프로필 업데이트**
-```
-key=user-123, value={"name":"김철수", "age":25}   ← 초기
-key=user-123, value={"name":"김철수", "age":26}   ← 나이 변경
-key=user-123, value={"name":"김철수", "age":26, "email":"..."}  ← 이메일 추가
-```
-
-컴팩션 후 최신 값만 남는다 → **새 컨슈머가 전체 히스토리 없이 현재 상태를 복원** 가능
-
-**사용 사례:**
-- Kafka Streams의 KTable 내부 상태 저장소
-- 서비스 구성 정보(config topic)
-- 캐시 웜업(새 인스턴스가 최신 상태를 Kafka에서 읽어 메모리에 적재)
-
----
-
-## 5) 실습: 컴팩션 토픽 생성 후 동작 확인
-
-### 컴팩션 토픽 생성
+## 【로컬에서 compact 토픽 만드는 절차】
 
 ```bash
-# Kafka 컨테이너 안에서 실행
+docker compose up -d
+```
+
+```bash
 docker exec -it kafka kafka-topics.sh \
   --bootstrap-server localhost:9092 \
   --create \
   --topic compacted-topic \
   --partitions 1 \
   --replication-factor 1 \
-  --config cleanup.policy=compact \
-  --config min.cleanable.dirty.ratio=0.01 \
-  --config segment.ms=100
+  --config cleanup.policy=compact
 ```
 
-> `min.cleanable.dirty.ratio=0.01`과 `segment.ms=100`은 테스트용으로 컴팩션을 빠르게 일어나게 한다. 프로덕션에서는 기본값을 사용한다.
-
-### 동일 key로 반복 발행
+토픽 설정 확인:
 
 ```bash
-# 같은 key로 여러 번 발행
-for i in {1..5}; do
-  curl -X POST http://localhost:8080/api/messages \
-    -H "Content-Type: application/json" \
-    -d "{\"message\":\"value-$i\", \"key\":\"my-key\"}"
-done
-```
-
-*(이 프로젝트의 `/api/messages` 엔드포인트는 key 파라미터를 지원하면 key-based 발행이 가능하다.)*
-
-### 컴팩션 확인
-
-```bash
-# 토픽의 현재 오프셋 범위 확인
-docker exec -it kafka kafka-run-class.sh kafka.tools.GetOffsetShell \
+docker exec -it kafka kafka-configs.sh \
   --bootstrap-server localhost:9092 \
-  --topic compacted-topic
+  --entity-type topics \
+  --entity-name compacted-topic \
+  --describe
+```
 
-# 컨슈머로 직접 확인 (컴팩션 후 최신 값만 남아야 함)
+<br />
+
+## 【동일 key 갱신 실험】
+
+같은 key로 여러 값을 넣고, from-beginning으로 읽어본다.
+
+```bash
+docker exec -it kafka kafka-console-producer.sh \
+  --bootstrap-server localhost:9092 \
+  --topic compacted-topic \
+  --property parse.key=true \
+  --property key.separator=:
+```
+
+아래처럼 입력:
+
+```text
+user-1:{"name":"kim","age":20}
+user-1:{"name":"kim","age":21}
+user-1:{"name":"kim","age":22}
+```
+
+조회:
+
+```bash
 docker exec -it kafka kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 \
   --topic compacted-topic \
@@ -130,15 +104,31 @@ docker exec -it kafka kafka-console-consumer.sh \
   --property print.key=true
 ```
 
-컴팩션 완료 후 `my-key`에 대해 마지막 value만 출력되어야 한다.
+컴팩션 직후 즉시 하나만 보이는 것이 아니라, 정리 시점 이후에 최신 상태 위주로 수렴한다는 점을 같이 확인한다.
 
----
+<br />
 
-## 요약
+## 【운영에서 자주 생기는 오해】
 
-| 항목 | Delete 정책 | Compact 정책 |
-|---|---|---|
-| 보존 기준 | 시간/크기 | 키별 최신 값 |
-| 적합한 용도 | 이벤트 로그, 분석 | 상태 저장, KTable |
-| 전체 히스토리 보존 | O (retention 내) | X (최신만 보존) |
-| Tombstone 지원 | N/A | O (null value로 삭제) |
+- compact를 설정하면 히스토리가 즉시 사라진다고 오해
+- key 없이 메시지를 넣고 “왜 컴팩션이 안 되지”라고 오해
+- compact 토픽을 감사 로그 용도로 써서 과거 분석이 어려워지는 문제
+
+컴팩션은 보관정책의 성격이 다르기 때문에, 토픽 목적부터 먼저 정해야 한다.
+
+<br />
+
+## 【정리】
+
+로그 컴팩션은 키 기반 최신 상태 관리에 맞는 정책이다.
+
+- 히스토리 중심이면 delete
+- 상태 복원 중심이면 compact
+- 둘 다 필요하면 delete+compact
+
+다음으로는 파티션 키 전략과 함께 보면 설계 판단이 빨라진다.
+[키 기반 파티셔닝과 순서 보장](key-partition-ordering)
+
+## Reference
+- https://kafka.apache.org/documentation/#compaction
+- https://kafka.apache.org/41/generated/topic_config.html
