@@ -1,36 +1,53 @@
 # Spring Kafka Wiki
 
-필요한 링크만 모아둔 개인 실행 메모.
+이 위키는 현재 저장소 실습 내용 기준 메모다.
 
-## 시작 문서
+코드 확인이 먼저 필요하면 [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project)부터 본다.
 
-- [이 프로젝트 코드 읽기](spring-kafka-in-this-project)
+<br />
+
+## 빠른 시작
+
 - [로컬 실행 가이드](local-dev-docker-kraft)
-- [ROADMAP](ROADMAP)
-
-## 핵심 문서
-
 - [Kafka 개요](overview)
 - [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
+
+<br />
+
+## 핵심 학습 문서
+
 - [Producer 기초](producer)
 - [Consumer 기초](consumer)
-- [키 기반 파티셔닝과 순서 보장](key-partition-ordering)
 - [오프셋 커밋 전략](offset-commit-strategies)
 - [컨슈머 리밸런싱](consumer-rebalancing)
-- [심화/운영 문서](README)
-
-## 운영/장애 대응안 정리 문서
-
 - [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)
+
+<br />
+
+## 운영/설계 문서
+
 - [성능 튜닝](performance-tuning)
 - [복제와 ISR](replication-isr)
+- [로그 컴팩션](log-compaction)
+- [Consumer Lag 모니터링](monitoring-consumer-lag)
+
+<br />
+
+## 확장 주제
+
+- [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once)
 - [Kafka Streams 입문](kafka-streams-intro)
 - [Kafka Connect 입문](kafka-connect-intro)
-- [Consumer Lag 모니터링](monitoring-consumer-lag)
-- [Redis Streams vs Kafka 비교](redis-streams-vs-kafka)
+- [Redis Streams vs Kafka](redis-streams-vs-kafka)
 
-## 장애/실패 기록
+<br />
 
-- [Kafka docker-compose 기동 실패](kafka-docker-compose)
+## 문서 묶음
 
-GitHub 위키: https://github.com/ImGdevel/spring_kafka/wiki
+- [문서 인덱스](README)
+- [문서 로드맵](ROADMAP)
+- [장애/실패 기록](kafka-docker-compose)
+
+<br />
+
+GitHub Wiki: [https://github.com/ImGdevel/spring_kafka/wiki](https://github.com/ImGdevel/spring_kafka/wiki)
