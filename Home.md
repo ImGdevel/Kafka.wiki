@@ -50,4 +50,12 @@
 
 <br />
 
+## kafka-notification 단계 문서
+
+- [1단계 설계](notification-phase-1-design), [1단계 아키텍처](notification-phase-1-architecture)
+- [2단계 설계](notification-phase-2-design), [2단계 아키텍처](notification-phase-2-architecture)
+- [3단계 설계](notification-phase-3-design), [3단계 아키텍처](notification-phase-3-architecture)
+
+<br />
+
 GitHub Wiki: [https://github.com/ImGdevel/spring_kafka/wiki](https://github.com/ImGdevel/spring_kafka/wiki)
