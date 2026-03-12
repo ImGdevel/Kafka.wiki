@@ -36,6 +36,7 @@
 
 ## 운영/설계 주제
 
+- [Kafka 설정 옵션 레퍼런스](kafka-configurations)
 - [성능 튜닝](performance-tuning)
 - [복제와 ISR](replication-isr)
 - [로그 컴팩션](log-compaction)
