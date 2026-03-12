@@ -38,6 +38,8 @@
 
 ## kafka-notification 실습
 
+- [비동기 아키텍처 개요](notification-architecture)
+- [Outbox Pattern 구현](notification-outbox-pattern)
 - [EOS 구현 검토 및 개선 기록](notification-eos-analysis)
 
 ## 기록
