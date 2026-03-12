@@ -36,6 +36,10 @@
 - [Kafka Connect 입문](kafka-connect-intro)
 - [Redis Streams vs Kafka](redis-streams-vs-kafka)
 
+## kafka-notification 실습
+
+- [EOS 구현 검토 및 개선 기록](notification-eos-analysis)
+
 ## 기록
 
 - [Kafka docker-compose 기동 실패](kafka-docker-compose)
