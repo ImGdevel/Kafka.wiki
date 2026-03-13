@@ -30,6 +30,7 @@
 - [복제와 ISR](replication-isr)
 - [로그 컴팩션](log-compaction)
 - [Consumer Lag 모니터링](monitoring-consumer-lag)
+- [ZooKeeper vs KRaft](kafka-zookeeper-vs-kraft)
 
 <br />
 
@@ -55,6 +56,17 @@
 - [1단계 설계](notification-phase-1-design), [1단계 아키텍처](notification-phase-1-architecture)
 - [2단계 설계](notification-phase-2-design), [2단계 아키텍처](notification-phase-2-architecture)
 - [3단계 설계](notification-phase-3-design), [3단계 아키텍처](notification-phase-3-architecture)
+
+<br />
+
+## kafka-notification 클러스터링 (4단계)
+
+- [클러스터링 설계](notification-clustering) — 3-브로커 KRaft 구성, ISR, 리더 선출, 순서 보장
+- [클러스터 시나리오 테스트 결과](notification-clustering-test-results) — 5개 시나리오 실측 결과
+- [DLT 파티션 라우팅 문제](notification-clustering-dlt)
+- [컨슈머 리밸런싱 문제](notification-clustering-rebalancing)
+- [프로듀서 Epoch 충돌 문제](notification-clustering-producer-epoch)
+- [컨슈머 Lag 모니터링 문제](notification-clustering-consumer-lag)
 
 <br />
 

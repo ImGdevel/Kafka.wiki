@@ -32,6 +32,7 @@
 - [성능 튜닝](performance-tuning)
 - [복제와 ISR](replication-isr)
 - [로그 컴팩션](log-compaction)
+- [ZooKeeper vs KRaft](kafka-zookeeper-vs-kraft)
 - [Kafka Streams 입문](kafka-streams-intro)
 - [Kafka Connect 입문](kafka-connect-intro)
 - [Redis Streams vs Kafka](redis-streams-vs-kafka)
@@ -41,6 +42,15 @@
 - [비동기 아키텍처 개요](notification-architecture)
 - [Outbox Pattern 구현](notification-outbox-pattern)
 - [EOS 구현 검토 및 개선 기록](notification-eos-analysis)
+
+## kafka-notification 클러스터링
+
+- [클러스터링 설계](notification-clustering)
+- [클러스터 시나리오 테스트 결과](notification-clustering-test-results)
+- [DLT 파티션 라우팅 문제](notification-clustering-dlt)
+- [컨슈머 리밸런싱 문제](notification-clustering-rebalancing)
+- [프로듀서 Epoch 충돌 문제](notification-clustering-producer-epoch)
+- [컨슈머 Lag 모니터링 문제](notification-clustering-consumer-lag)
 
 ## 기록
 
