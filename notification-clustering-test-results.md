@@ -243,23 +243,6 @@ PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
 | CooperativeStickyAssignor | 리밸런싱 시 파티션 점진 이동 | 2단계 generation 확인 | 정상 |
 | Consumer Lag | 파티션별 분산 lag 확인 | kafka-consumer-groups.sh로 파티션별 확인 | 정상 |
 
----
-
-## 관련 코드 변경 사항 (테스트 중 발견)
-
-### NotificationRequestEntity 수정
-
-`@Enumerated(EnumType.STRING)` 어노테이션 누락으로 Docker 환경 기동 실패.
-
-- **원인**: JPA 기본값 `ORDINAL`(smallint) vs Flyway SQL `VARCHAR(20)` 불일치
-- **수정**: `NotificationRequestEntity.channel`에 `@Enumerated(EnumType.STRING)` 추가
-
-### docker-compose.yml PostgreSQL 추가
-
-notification 앱들이 PostgreSQL DB 없이 기동 불가.
-
-- **수정**: `notification-producer-db` (port 5432), `notification-worker-db` (port 5433) 서비스 추가
-- 각 앱에 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` 환경변수 주입
 
 ---
 
