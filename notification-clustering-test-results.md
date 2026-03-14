@@ -230,19 +230,6 @@ PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
 - **Lag = 1 유지**: Outbox 릴레이 폴링 주기(1초) 사이에 발행된 미처리 메시지 1개 상시 존재
 - **클러스터 모니터링 핵심**: lag이 파티션별로 분산됨 → 단일 브로커만 보면 전체 파악 불가
 
----
-
-## 종합 결과
-
-| 시나리오 | 예상 동작 | 실제 결과 | 판정 |
-|---|---|---|---|
-| 리더 재선출 | 브로커 다운 시 ISR 내 다른 브로커가 리더 승격 | 5초 이내 자동 재선출 | 정상 |
-| 브로커 1개 장애 중 발행 | ISR=2 유지, 발행/소비 계속 | 15개 모두 SENT 완료 | 정상 |
-| 브로커 2개 장애 시 발행 차단 | min.insync.replicas=2 미충족 → 발행 차단 | OutboxRelay 블로킹 (HTTP는 ACCEPTED) | 정상 |
-| 브로커 복구 후 자동 재처리 | Outbox 레코드가 미발행 상태로 보존 → 재처리 | 복구 후 자동 SENT 완료 | 정상 |
-| CooperativeStickyAssignor | 리밸런싱 시 파티션 점진 이동 | 2단계 generation 확인 | 정상 |
-| Consumer Lag | 파티션별 분산 lag 확인 | kafka-consumer-groups.sh로 파티션별 확인 | 정상 |
-
 
 ---
 
