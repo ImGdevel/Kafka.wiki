@@ -11,7 +11,7 @@
 - [로컬 실행 가이드](local-dev-docker-kraft)
 - [Kafka 개요](overview)
 - [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
-- [카프카 옵션](kafka configurations)
+- [카프카 옵션 리스트](kafka-configurations)
 
 <br />
 
