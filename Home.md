@@ -52,6 +52,23 @@
 
 <br />
 
+## 책 메모
+
+- [카프카 핵심 가이드 인덱스](books/kafka-core-guide/README)
+- [04장 컨슈머 심화](books/kafka-core-guide/04/README) — 커밋, 리밸런스 리스너, 명시적 위치 제어, 폴링 루프 종료
+- [06장 카프카 내부 메커니즘](books/kafka-core-guide/06/README) — 클러스터 멤버십, 컨트롤러, 복제, 요청 처리, 물리 저장소
+
+6장은 지금 위키에서 가장 깊게 확장한 책 메모다. 단순 요약보다 실제 운영에서 어디를 봐야 하는지까지 연결해 두었다.
+
+- [6.1 클러스터 멤버십](books/kafka-core-guide/06/6.1-클러스터-멤버십)
+- [6.2 컨트롤러](books/kafka-core-guide/06/6.2-컨트롤러)
+- [6.3 복제](books/kafka-core-guide/06/6.3-복제)
+- [6.4 요청 처리](books/kafka-core-guide/06/6.4-요청-처리)
+- [6.5 물리적 저장소](books/kafka-core-guide/06/6.5-물리적-저장소)
+- [6.6 요약](books/kafka-core-guide/06/6.6-요약)
+
+<br />
+
 ## kafka-notification 단계 문서
 
 - [1단계 설계](notification-phase-1-design), [1단계 아키텍처](notification-phase-1-architecture)

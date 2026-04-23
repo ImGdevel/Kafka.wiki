@@ -4,6 +4,24 @@
 - [문서 인덱스](README)
 - [문서 로드맵](ROADMAP)
 
+## 책 메모
+
+- [카프카 핵심 가이드 인덱스](books/kafka-core-guide/README)
+- [04장 컨슈머 심화](books/kafka-core-guide/04/README)
+  - [4.5 컨슈머 설정](books/kafka-core-guide/04/4.5-컨슈머-설정)
+  - [4.6 오프셋 커밋](books/kafka-core-guide/04/4.6-오프셋-커밋)
+  - [4.7 리밸런스 리스너](books/kafka-core-guide/04/4.7-리밸런스-리스너)
+  - [4.8 명시적 위치 제어](books/kafka-core-guide/04/4.8-명시적-위치-제어)
+  - [4.9 폴링 루프 종료](books/kafka-core-guide/04/4.9-폴링-루프-종료)
+  - [4.10 디시리얼라이저](books/kafka-core-guide/04/4.10-디시리얼라이저)
+- [06장 카프카 내부 메커니즘](books/kafka-core-guide/06/README)
+  - [6.1 클러스터 멤버십](books/kafka-core-guide/06/6.1-클러스터-멤버십)
+  - [6.2 컨트롤러](books/kafka-core-guide/06/6.2-컨트롤러)
+  - [6.3 복제](books/kafka-core-guide/06/6.3-복제)
+  - [6.4 요청 처리](books/kafka-core-guide/06/6.4-요청-처리)
+  - [6.5 물리적 저장소](books/kafka-core-guide/06/6.5-물리적-저장소)
+  - [6.6 요약](books/kafka-core-guide/06/6.6-요약)
+
 ## 시작
 
 - [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project)
