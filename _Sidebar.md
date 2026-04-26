@@ -21,6 +21,11 @@
   - [6.4 요청 처리](books/kafka-core-guide/06/6.4-요청-처리)
   - [6.5 물리적 저장소](books/kafka-core-guide/06/6.5-물리적-저장소)
   - [6.6 요약](books/kafka-core-guide/06/6.6-요약)
+- [07장 신뢰성 있는 데이터 전달](books/kafka-core-guide/07/README)
+  - [7.1 신뢰성 보장](books/kafka-core-guide/07/7.1-신뢰성-보장)
+  - [7.2 복제](books/kafka-core-guide/07/7.2-복제)
+  - [7.3 브로커 설정](books/kafka-core-guide/07/7.3-브로커-설정)
+  - [7.4 신뢰성 있는 프로듀서](books/kafka-core-guide/07/7.4-신뢰성-있는-프로듀서)
 
 ## 시작
 
