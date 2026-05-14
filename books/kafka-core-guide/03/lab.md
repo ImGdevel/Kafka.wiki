@@ -10,6 +10,9 @@
 | min.insync.replicas | 2 |
 | auto.create.topics | false (AdminClient로 직접 생성) |
 
+<details>
+<summary>실행 명령어</summary>
+
 ```bash
 # 클러스터 실행
 docker-compose up -d
@@ -21,6 +24,8 @@ docker-compose up -d
 ./gradlew :kafka-study:test -Dgroups=lab -Dtest=Lab01AcksTest --info
 ```
 
+</details>
+
 > Docker Kafka가 실행되지 않은 상태에서 실습을 실행하면 `Assumptions.assumeTrue()` 조건에 의해 자동으로 건너뛴다.
 
 ---
@@ -29,9 +34,10 @@ docker-compose up -d
 
 **검증 명제:** acks=0이 정말 더 빠른가? acks=all은 얼마나 느린가?
 
-### 실습 코드
-
 배치 효과를 제거(`linger.ms=0`, `batch.size=1`)해서 acks 설정의 차이만 측정한다.
+
+<details>
+<summary>실습 코드</summary>
 
 ```java
 @Tag("lab")
@@ -95,6 +101,8 @@ class Lab01AcksTest {
 }
 ```
 
+</details>
+
 ### 실행 결과 (2026-05-14 측정)
 
 ```
@@ -130,7 +138,8 @@ acks=0과 acks=1의 차이(115ms vs 302ms)는 리더 ACK 대기 시간이고, ac
 
 **검증 명제:** Sync 전송이 정말 Async보다 압도적으로 느린가?
 
-### 실습 코드
+<details>
+<summary>실습 코드</summary>
 
 ```java
 @Tag("lab")
@@ -185,6 +194,8 @@ class Lab02SendMethodsTest {
 }
 ```
 
+</details>
+
 ### 실행 결과 (2026-05-14 측정)
 
 ```
@@ -214,7 +225,8 @@ class Lab02SendMethodsTest {
 
 **검증 명제:** linger.ms를 주면 정말 처리량이 올라가는가?
 
-### 실습 코드
+<details>
+<summary>실습 코드</summary>
 
 ```java
 @Tag("lab")
@@ -259,6 +271,8 @@ class Lab03BatchingTest {
 }
 ```
 
+</details>
+
 ### 실행 결과 (2026-05-14 측정)
 
 ```
@@ -293,7 +307,8 @@ linger.ms=50 + batch.size=65536: 5,000개 메시지가 수십 개의 대형 배�
 
 **검증 명제:** 같은 키는 정말 항상 같은 파티션으로 가는가?
 
-### 실습 코드
+<details>
+<summary>실습 코드</summary>
 
 ```java
 @Tag("lab")
@@ -336,6 +351,8 @@ class Lab04PartitionerTest {
 }
 ```
 
+</details>
+
 ### 실행 결과 (2026-05-14 측정)
 
 ```
@@ -370,7 +387,8 @@ Kafka 2.4+ 스티키 파티셔너는 배치가 꽉 차거나 `linger.ms` 만료 
 
 **검증 명제:** enable.idempotence는 무엇을 방지하는가?
 
-### 실습 코드
+<details>
+<summary>실습 코드</summary>
 
 ```java
 @Tag("lab")
@@ -451,6 +469,8 @@ class Lab05IdempotenceTest {
 }
 ```
 
+</details>
+
 ### 실행 결과 (2026-05-14 측정)
 
 **Q1: 잘못된 설정 조합 → 예외 발생**
@@ -497,60 +517,3 @@ idempotence가 없고 `retries > 0`, `max.in.flight > 1`이면 첫 번째 배치
 | Lab 05 | idempotence 보장 범위 | ✓ | Q1/Q2/Q3 모두 예측과 완전히 일치 |
 
 **BUILD SUCCESSFUL** (31초, 2026-05-14)
-
----
-
-## 공통 유틸: LabHelper
-
-모든 실습이 공유하는 유틸리티 클래스다. AdminClient로 토픽을 생성/삭제하고, KafkaConsumer로 결과를 검증한다.
-
-```java
-class LabHelper {
-
-    static final String BOOTSTRAP_SERVERS = "localhost:9092,localhost:9094,localhost:9095";
-
-    static boolean isKafkaAvailable() {
-        try (Socket ignored = new Socket("localhost", 9092)) {
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    static void createTopic(String name, int partitions, short replication) throws Exception {
-        Properties props = new Properties();
-        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP_SERVERS);
-        try (AdminClient admin = AdminClient.create(props)) {
-            try {
-                admin.deleteTopics(List.of(name)).all().get();
-                Thread.sleep(1000);
-            } catch (Exception ignored) {}
-            admin.createTopics(List.of(new NewTopic(name, partitions, replication))).all().get();
-            Thread.sleep(500);
-        }
-    }
-
-    static List<ConsumerRecord<String, String>> consumeAll(
-            String topic, String groupId, int expectedCount, long timeoutMs) {
-        // AUTO_OFFSET_RESET=earliest 로 처음부터 읽음
-        // expectedCount개를 받거나 timeoutMs 초과 시 반환
-        ...
-    }
-}
-```
-
----
-
-## 실습 코드 위치
-
-```
-kafka-study/src/test/java/com/study/kafka/lab/
-  ├── LabHelper.java            공통 유틸 (토픽 생성/삭제, Consumer, 메트릭)
-  ├── Lab01AcksTest.java        acks 설정별 처리량
-  ├── Lab02SendMethodsTest.java 전송 방식 3가지 성능 비교
-  ├── Lab03BatchingTest.java    linger.ms 배치 효율
-  ├── Lab04PartitionerTest.java 파티셔너 동작 확인
-  └── Lab05IdempotenceTest.java enable.idempotence 동작 확인
-```
-
-
