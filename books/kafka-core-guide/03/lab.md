@@ -517,3 +517,10 @@ idempotence가 없고 `retries > 0`, `max.in.flight > 1`이면 첫 번째 배치
 | Lab 05 | idempotence 보장 범위 | ✓ | Q1/Q2/Q3 모두 예측과 완전히 일치 |
 
 **BUILD SUCCESSFUL** (31초, 2026-05-14)
+
+
+---
+
+## 참조 
+
+https://github.com/ImGdevel/Kafka/tree/main/kafka-study/src/test/java/com/study/kafka/lab
