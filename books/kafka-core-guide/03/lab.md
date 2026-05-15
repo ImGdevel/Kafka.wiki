@@ -23,45 +23,6 @@ docker-compose up -d
 
 > Docker Kafka가 실행되지 않은 상태에서 실습을 실행하면 `Assumptions.assumeTrue()` 조건에 의해 자동으로 건너뛴다.
 
-## 공통 유틸: LabHelper
-
-모든 실습이 공유하는 유틸리티 클래스다. AdminClient로 토픽을 생성/삭제하고, KafkaConsumer로 결과를 검증한다.
-
-```java
-class LabHelper {
-
-    static final String BOOTSTRAP_SERVERS = "localhost:9092,localhost:9094,localhost:9095";
-
-    static boolean isKafkaAvailable() {
-        try (Socket ignored = new Socket("localhost", 9092)) {
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    static void createTopic(String name, int partitions, short replication) throws Exception {
-        Properties props = new Properties();
-        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP_SERVERS);
-        try (AdminClient admin = AdminClient.create(props)) {
-            try {
-                admin.deleteTopics(List.of(name)).all().get();
-                Thread.sleep(1000);
-            } catch (Exception ignored) {}
-            admin.createTopics(List.of(new NewTopic(name, partitions, replication))).all().get();
-            Thread.sleep(500);
-        }
-    }
-
-    static List<ConsumerRecord<String, String>> consumeAll(
-            String topic, String groupId, int expectedCount, long timeoutMs) {
-        // AUTO_OFFSET_RESET=earliest 로 처음부터 읽음
-        // expectedCount개를 받거나 timeoutMs 초과 시 반환
-        ...
-    }
-}
-```
-
 ---
 
 ## Lab 01 — acks 설정별 처리량 비교
@@ -539,6 +500,47 @@ idempotence가 없고 `retries > 0`, `max.in.flight > 1`이면 첫 번째 배치
 
 ---
 
+## 공통 유틸: LabHelper
+
+모든 실습이 공유하는 유틸리티 클래스다. AdminClient로 토픽을 생성/삭제하고, KafkaConsumer로 결과를 검증한다.
+
+```java
+class LabHelper {
+
+    static final String BOOTSTRAP_SERVERS = "localhost:9092,localhost:9094,localhost:9095";
+
+    static boolean isKafkaAvailable() {
+        try (Socket ignored = new Socket("localhost", 9092)) {
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static void createTopic(String name, int partitions, short replication) throws Exception {
+        Properties props = new Properties();
+        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP_SERVERS);
+        try (AdminClient admin = AdminClient.create(props)) {
+            try {
+                admin.deleteTopics(List.of(name)).all().get();
+                Thread.sleep(1000);
+            } catch (Exception ignored) {}
+            admin.createTopics(List.of(new NewTopic(name, partitions, replication))).all().get();
+            Thread.sleep(500);
+        }
+    }
+
+    static List<ConsumerRecord<String, String>> consumeAll(
+            String topic, String groupId, int expectedCount, long timeoutMs) {
+        // AUTO_OFFSET_RESET=earliest 로 처음부터 읽음
+        // expectedCount개를 받거나 timeoutMs 초과 시 반환
+        ...
+    }
+}
+```
+
+---
+
 ## 실습 코드 위치
 
 ```
@@ -550,3 +552,5 @@ kafka-study/src/test/java/com/study/kafka/lab/
   ├── Lab04PartitionerTest.java 파티셔너 동작 확인
   └── Lab05IdempotenceTest.java enable.idempotence 동작 확인
 ```
+
+
