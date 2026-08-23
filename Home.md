@@ -25,6 +25,26 @@
 
 <br />
 
+## SPRING KAFKA DOCS
+
+- [Spring Kafka 공식 문서 인덱스](spring-kafka-docs)
+- [Spring Kafka 문서 작성 가이드](spring-kafka-doc-writing-guide)
+- [Using Spring for Apache Kafka](spring-kafka-using-spring)
+- [Receiving Messages](spring-kafka-receiving-messages)
+- [Non-Blocking Retries](spring-kafka-non-blocking-retries)
+  - [등록과 컨테이너 생성](spring-kafka-retrytopic-registration)
+  - [실패 라우팅과 DLT](spring-kafka-retrytopic-routing)
+  - [지연과 파티션 pause](spring-kafka-retrytopic-backoff)
+  - [ErrorHandler와 blocking retry](spring-kafka-retrytopic-errorhandler)
+  - [트랜잭션과 AfterRollbackProcessor](spring-kafka-retrytopic-transactions)
+  - [커스터마이징 표면](spring-kafka-retrytopic-customization)
+
+### 연구 기록
+
+- [CommonErrorHandler DLT 트랜잭션 실험](spring-kafka-common-error-handler-dlt-transaction-experiment)
+
+<br />
+
 ## 운영/설계 문서
 
 - [성능 튜닝](performance-tuning)
