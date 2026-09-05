@@ -12,7 +12,7 @@
 | [이벤트 형식과 연동](kafka-integrations-index) | CloudEvents, Streams, Connect, Redis 비교 |
 | [CloudEvents](kafka-cloudevents) | 명세, Kafka·Spring·HTTP, SDK, 필터링, 복구, 검증 |
 | [Spring Kafka](spring-kafka-docs) | 연결, 발행, 수신, 컨테이너, 오류 처리, 재시도 |
-| [DLT 복구 운영](dlt-recovery) | 선별 재투입, 업무 상태·순서, 부하·격리, 보존·지표 |
+| [DLT 복구 운영](dlt-recovery) | 선별 재투입, 업무 상태·순서, 부하·격리, 보존·지표, 종료 복구 실습 |
 | [Schema Registry](schema-registry) | 등록, SerDes, subject, 호환성과 배포 |
 | [Kafka Streams 심화](kafka-streams-deep-dive) | 시간, 윈도우, 조인과 상태 복구 |
 | [Debezium CDC와 복구](debezium-cdc-recovery) | Snapshot, WAL, slot, 재개와 데이터 대조 |

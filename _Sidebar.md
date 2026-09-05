@@ -41,6 +41,7 @@
 - [재실행과 순서 복구](dlt-replay-safety)
 - [부하와 격리](dlt-recovery-capacity)
 - [헤더와 보존](dlt-recovery-lifecycle)
+- [종료와 재투입 실습](dlt-recovery-labs)
 
 ## 이벤트 계약
 

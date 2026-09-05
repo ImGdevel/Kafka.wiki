@@ -49,6 +49,6 @@ DLT의 raw bytes, 당시 writer schema, 원본 header와 현재 reader의 호환
 - 이전 스키마 재투입: 원문과 의미가 보존되는가.
 - 외부 성공 후 응답 유실: 결과 조회 또는 멱등 재시도가 가능한가.
 
-실제 업무 정책과 데이터로 실행할 검증 항목이며 여기서는 미실행이다.
+후속 [실행 실습](dlt-recovery-labs)에서 고정 입력으로 배치 내 중복·낮은 버전·만료 정책을 실행했다. 상태는 메모리의 예시 모델이며 실제 업무 DB의 동시 갱신·영속 멱등성·외부 API·이전 schema replay는 검증하지 않았다.
 
 근거: [Kafka 전달 보장](https://kafka.apache.org/41/design/design/), [CloudEvents 이벤트 식별과 중복](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md). 버전·상태 판별 정책은 Kafka 기본 기능이 아닌 애플리케이션 설계다.

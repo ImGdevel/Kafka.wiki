@@ -64,6 +64,6 @@ DB에 진행 상태를 저장하는 별도 작업은 Kafka 전송 성공 후 DB 
 
 ## 검증
 
-프로세스를 전송 전, 전송 직후, checkpoint 기록 직후 종료하는 시나리오를 각각 설계한다. 대상 누락과 중복, 최종 업무 효과, 재개 시 남은 범위를 확인한다. 이 문서에서는 해당 통합 시험을 실행하지 않았다.
+후속 [실행 실습](dlt-recovery-labs)에서 출력·offset 추가 후 commit 전 종료와 commit 성공 직후 종료를 재현했다. 대상 상한, Kafka 결과와 재개 위치를 확인했다. 전송 전 종료, 별도 DB checkpoint, 최종 외부 업무 효과는 이 실습 범위 밖이다.
 
 근거: [KafkaConsumer 위치와 커밋](https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html), [KafkaProducer 트랜잭션](https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/producer/KafkaProducer.html). Manifest와 상태 모델은 이 API의 실패 경계를 바탕으로 한 설계 제안이다.
