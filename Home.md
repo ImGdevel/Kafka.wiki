@@ -57,6 +57,9 @@
 
 ## 확장 주제
 
+- [Kafka Operations](kafka-operations)
+- [Kafka 트랜잭션](kafka-transactions)
+- [Kafka CloudEvents](kafka-cloudevents)
 - [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once)
 - [Kafka Streams 입문](kafka-streams-intro)
 - [Kafka Connect 입문](kafka-connect-intro)

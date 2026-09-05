@@ -26,6 +26,8 @@
 
 ## 처리 보장과 장애 대응
 
+- [Kafka Operations](kafka-operations)
+- [Kafka 트랜잭션](kafka-transactions)
 - [오프셋 커밋 전략](offset-commit-strategies)
 - [컨슈머 리밸런싱](consumer-rebalancing)
 - [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)
@@ -56,6 +58,7 @@
 
 ## 운영/설계 주제
 
+- [Kafka CloudEvents](kafka-cloudevents)
 - [Kafka 설정 옵션 레퍼런스](kafka-configurations)
 - [성능 튜닝](performance-tuning)
 - [복제와 ISR](replication-isr)
