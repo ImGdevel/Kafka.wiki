@@ -9,6 +9,7 @@
 | [Kafka 기본과 처리 보장](kafka-fundamentals-index) | Producer, Consumer, offset, 순서, 트랜잭션 |
 | [클러스터 운영](kafka-operations-index) | 설정, 복제, KRaft, 저장소, 지연, 튜닝 |
 | [이벤트 형식과 연동](kafka-integrations-index) | CloudEvents, Streams, Connect, Redis 비교 |
+| [CloudEvents](kafka-cloudevents) | 명세, Kafka·Spring·HTTP, SDK, 필터링, 복구, 검증 |
 | [Spring Kafka](spring-kafka-docs) | 연결, 발행, 수신, 컨테이너, 오류 처리, 재시도 |
 | [카프카 핵심 가이드](book-kafka-core-guide) | 03·04·06·07장 메모와 실습 |
 | [알림 시스템](notification-index) | 단계별 설계, Outbox, EOS, 클러스터 실험 |

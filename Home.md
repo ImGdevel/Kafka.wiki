@@ -11,6 +11,7 @@
 - [Kafka 기본과 처리 보장](kafka-fundamentals-index)
 - [클러스터 운영](kafka-operations-index)
 - [이벤트 형식과 연동](kafka-integrations-index)
+- [CloudEvents 문서 인덱스](kafka-cloudevents)
 
 ## Spring Kafka
 

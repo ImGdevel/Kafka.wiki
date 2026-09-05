@@ -15,6 +15,7 @@
 - [Wiring Spring Beans into Producer/Consumer Interceptors](spring-kafka-wiring-spring-beans-interceptors)
 - [JAAS and Kerberos](spring-kafka-jaas-and-kerberos)
 - [Kafka Operations](kafka-operations)
+- [CloudEvents와 Spring Kafka](cloudevents-spring-kafka)
 
 ## 수신과 리스너
 

@@ -9,7 +9,6 @@
 - [클러스터 운영](kafka-operations-index)
 - [이벤트 형식과 연동](kafka-integrations-index)
 - [Kafka 트랜잭션](kafka-transactions)
-- [CloudEvents](kafka-cloudevents)
 
 ## Spring Kafka
 
@@ -19,6 +18,14 @@
 - [수신](spring-kafka-receiving-messages)
 - [트랜잭션](spring-kafka-transactions)
 - [재시도와 DLT](spring-kafka-non-blocking-retries)
+
+## CloudEvents
+
+- [전체 목차와 기능](kafka-cloudevents)
+- [Kafka Binding](cloudevents-kafka-binding)
+- [Spring Kafka 연동](cloudevents-spring-kafka)
+- [필터링과 CESQL](cloudevents-routing)
+- [검증 실습](cloudevents-labs)
 
 ## 책과 실습
 

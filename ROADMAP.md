@@ -50,3 +50,9 @@
 - Kafka·Spring Kafka·책·알림 시스템을 주제별 인덱스로 연결했다.
 - 책 페이지를 루트로 옮기고 장별 목차와 실습에 고유 slug를 부여했다.
 - 기존 절 페이지 이름과 본문을 유지하고 폴더 상대 링크를 Wiki slug로 바꿨다.
+
+## 2026-09-06 CloudEvents 확장
+
+- [확장 계획](cloudevents-plan)에 따라 단일 소개를 [주제별 문서 인덱스](kafka-cloudevents)로 확장했다.
+- 속성·포맷·Kafka·SDK·Spring·HTTP·확장·필터·스키마·복구·운영·외부 연동을 분리했다.
+- [검증 실습](cloudevents-labs)에 SDK 성공·실패 17개 검사와 HTTP/Kafka 왕복 결과를 기록했다.

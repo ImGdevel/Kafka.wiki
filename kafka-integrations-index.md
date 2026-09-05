@@ -4,7 +4,8 @@
 
 ## 이벤트 표현
 
-- [Kafka CloudEvents](kafka-cloudevents)
+- [CloudEvents 문서 인덱스](kafka-cloudevents)
+- [CloudEvents 외부 시스템 연동](cloudevents-ecosystem)
 - [직렬화와 역직렬화](serialization)
 - [Spring 메시지 헤더](spring-kafka-message-headers)
 - [Spring 직렬화와 메시지 변환](spring-kafka-serialization-deserialization-message-conversion)
