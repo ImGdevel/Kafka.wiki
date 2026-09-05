@@ -65,7 +65,11 @@
 - [Transactions](spring-kafka-transactions)
 - [Exactly Once Semantics](spring-kafka-exactly-once-semantics)
 - [Handling Exceptions](spring-kafka-handling-exceptions)
-- [Kafka 트랜잭션 기본](kafka-transactions)
+- [Kafka 트랜잭션 전체 목차](kafka-transactions)
+- [Spring Producer 트랜잭션 심화](transaction-spring-producer)
+- [트랜잭션 컨테이너와 오프셋](transaction-spring-container)
+- [DB 동기화와 Outbox](transaction-database-outbox)
+- [트랜잭션 재시도와 DLT](transaction-retry-dlt)
 
 ## 비차단 재시도
 

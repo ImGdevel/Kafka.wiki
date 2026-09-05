@@ -97,20 +97,9 @@ boolean result = template.executeInTransaction(operations -> {
 
 callback이 정상 반환하면 commit, 예외를 던지면 abort한다. callback의 `operations`는 별도 객체가 아니라 template 자신이다. **이미 `KafkaTransactionManager` 또는 동기화 transaction이 진행 중이어도 그것에 참여하지 않고 새 nested Kafka transaction을 만든다.**
 
-[`KafkaTemplate.executeInTransaction`](https://github.com/spring-projects/spring-kafka/blob/v4.1.1/spring-kafka/src/main/java/org/springframework/kafka/core/KafkaTemplate.java)는 thread별 Producer를 만들고 `beginTransaction()` 후 callback을 호출한다. 성공 경로는 `commitTransaction()`, 예외 경로는 `abortTransaction()`이며, 마지막에 Producer를 닫아 factory가 cache로 반환하게 한다.
+[`KafkaTemplate.executeInTransaction`](https://github.com/spring-projects/spring-kafka/blob/v4.1.1/spring-kafka/src/main/java/org/springframework/kafka/core/KafkaTemplate.java)의 4.1.1 구현은 callback 실패와 commit 실패를 구분한다. callback에서 예외가 나면 abort를 시도하고 원래 예외를 전달한다. commit 자체의 예외는 내부 `SkipAbortException` 경로로 전달하며 **abort를 추가로 호출하지 않는다.** 마지막에는 스레드 바인딩을 제거하고 Producer를 반환 또는 정리한다. 모든 commit 예외를 catch해 abort로 바꾸는 의사 코드는 실제 구현과 다르다.
 
-```java
-producer.beginTransaction();
-try {
-    T result = callback.doInOperations(this);
-    producer.commitTransaction();
-    return result;
-}
-catch (Exception ex) {
-    producer.abortTransaction();
-    throw ex;
-}
-```
+바깥 manager transaction과 별도의 로컬 transaction을 만드는 것은 가능하지만, 같은 template의 `executeInTransaction()` callback에서 다시 `executeInTransaction()`을 호출하는 것은 금지된다. 로컬 transaction이 먼저 commit한 뒤 바깥 transaction이 실패해도 이미 commit한 전송은 되돌아가지 않는다. [Producer 트랜잭션 심화](transaction-spring-producer)
 
 ## `transactional.id` suffix와 Producer 수
 
@@ -132,6 +121,11 @@ batch를 유지하면서 레코드 단위로 오류를 다뤄야 하면 factory�
 
 ## 참고
 
+- [Kafka 트랜잭션 문서 인덱스](kafka-transactions)
+- [Spring Producer 트랜잭션](transaction-spring-producer)
+- [Spring 리스너와 offset](transaction-spring-container)
+- [DB 동기화와 Outbox](transaction-database-outbox)
+- [트랜잭션 재시도와 DLT](transaction-retry-dlt)
 - [공식 Transactions 문서](https://docs.spring.io/spring-kafka/reference/kafka/transactions.html)
 - [DefaultKafkaProducerFactory 소스 (v4.1.1)](https://github.com/spring-projects/spring-kafka/blob/v4.1.1/spring-kafka/src/main/java/org/springframework/kafka/core/DefaultKafkaProducerFactory.java)
 - [KafkaTransactionManager 소스 (v4.1.1)](https://github.com/spring-projects/spring-kafka/blob/v4.1.1/spring-kafka/src/main/java/org/springframework/kafka/transaction/KafkaTransactionManager.java)

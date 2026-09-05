@@ -8,7 +8,14 @@
 - [기본과 처리 보장](kafka-fundamentals-index)
 - [클러스터 운영](kafka-operations-index)
 - [이벤트 형식과 연동](kafka-integrations-index)
-- [Kafka 트랜잭션](kafka-transactions)
+
+## Kafka 트랜잭션
+
+- [전체 목차와 보장 범위](kafka-transactions)
+- [코디네이터와 프로토콜](transaction-internals)
+- [입력 오프셋과 EOS](transaction-offsets)
+- [DB와 Outbox](transaction-database-outbox)
+- [브로커 검증 실습](transaction-labs)
 
 ## Spring Kafka
 

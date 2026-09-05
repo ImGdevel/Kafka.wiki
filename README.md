@@ -7,6 +7,7 @@
 | 분류 | 내용 |
 | --- | --- |
 | [Kafka 기본과 처리 보장](kafka-fundamentals-index) | Producer, Consumer, offset, 순서, 트랜잭션 |
+| [Kafka 트랜잭션](kafka-transactions) | 보장, 내부 프로토콜, API, Spring, DB·DLT, 운영, 브로커 검증 |
 | [클러스터 운영](kafka-operations-index) | 설정, 복제, KRaft, 저장소, 지연, 튜닝 |
 | [이벤트 형식과 연동](kafka-integrations-index) | CloudEvents, Streams, Connect, Redis 비교 |
 | [CloudEvents](kafka-cloudevents) | 명세, Kafka·Spring·HTTP, SDK, 필터링, 복구, 검증 |

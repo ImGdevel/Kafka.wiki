@@ -19,7 +19,9 @@
 
 ## 트랜잭션과 전달 보장
 
-- [Kafka 트랜잭션](kafka-transactions)
+- [Kafka 트랜잭션 전체 목차](kafka-transactions)
+- [트랜잭션 보장 범위](transaction-overview)
+- [읽기 격리와 LSO](transaction-isolation)
 - [멱등 Producer와 EOS 실습](idempotent-producer-exactly-once)
 - [Spring 트랜잭션](spring-kafka-transactions)
 - [Spring Exactly Once Semantics](spring-kafka-exactly-once-semantics)

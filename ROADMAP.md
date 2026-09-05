@@ -56,3 +56,10 @@
 - 단일 소개를 [주제별 문서 인덱스](kafka-cloudevents)로 확장했다.
 - 속성·포맷·Kafka·SDK·Spring·HTTP·확장·필터·스키마·복구·운영·외부 연동을 분리했다.
 - [검증 실습](cloudevents-labs)에 SDK 성공·실패 17개 검사와 HTTP/Kafka 왕복 결과를 기록했다.
+
+## 2026-09-06 Kafka 트랜잭션 확장
+
+- [트랜잭션 목차](kafka-transactions)를 보장·내부 동작·API·Spring·외부 시스템·운영으로 분리했다.
+- 기존 개요는 [시작 흐름](transaction-quickstart)에 유지하고 상세 문서 16개를 연결했다.
+- [브로커 실습](transaction-labs)에서 Kafka 4.1.2로 commit/abort, LSO, 오프셋, fencing 13개 항목을 실행했다.
+- CloudEvents의 완료된 확장 계획 페이지와 연결 링크를 제거했다.
