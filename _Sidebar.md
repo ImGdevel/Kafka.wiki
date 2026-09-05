@@ -56,6 +56,7 @@
 - [Streams 심화 목차](kafka-streams-deep-dive)
 - [시간과 윈도우](streams-time-windows)
 - [조인과 상태 복구](streams-joins-state)
+- [시간과 조인 검증 실습](streams-time-join-labs)
 - [Debezium CDC와 복구](debezium-cdc-recovery)
 
 ## 책과 실습

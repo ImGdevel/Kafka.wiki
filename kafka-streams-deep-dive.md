@@ -10,6 +10,7 @@
 | --- | --- |
 | [시간과 윈도우](streams-time-windows) | event time, stream time, grace, 늦은 입력 |
 | [조인과 상태 복구](streams-joins-state) | co-partition, repartition, changelog, 복구 |
+| [시간과 조인 검증 실습](streams-time-join-labs) | 4.1.2 실행 코드, 윈도우·grace·테이블 조인 21개 검사 |
 
 ## 기존 문서
 
@@ -19,4 +20,4 @@
 
 ## 검증 기준
 
-시간 경계·조인 결과는 명시적인 timestamp를 가진 입력으로 검사한다. TopologyTestDriver의 로직 검증과 실제 broker의 상태 복구·리밸런스 검증을 구분한다. 아래 심화 문서의 시나리오는 설계용이며 이번 문서 작성에서 Streams 실행 검증을 수행하지 않았다.
+시간 경계·조인 결과는 명시적인 timestamp를 가진 입력으로 검사한다. [검증 실습](streams-time-join-labs)에서 Kafka Streams 4.1.2와 TopologyTestDriver로 21개 검사를 실행했다. 실제 broker의 상태 복구·리밸런스·EOS는 이번 실행 범위에 포함되지 않는다.

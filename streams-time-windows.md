@@ -48,4 +48,6 @@ Grace는 늦은 입력을 허용할 범위이고 retention은 상태를 유지�
 
 허용 오차를 맞추기 위해 임의 sleep에 의존하지 않고 이벤트 timestamp를 명시한다. 실제 결과는 선택한 API와 버전에 맞춰 검사해야 한다.
 
+[시간과 조인 검증 실습](streams-time-join-labs)에서 4.1.2의 10초 윈도우·5초 grace를 실행했다. 9,999/10,000ms 윈도우 경계, stream time 15,000ms에서의 최종 결과, 종료 후 과거 입력 제외를 확인했다. 벽시계만 1일 전진시켰을 때는 최종 결과가 나오지 않았다.
+
 근거: [Streams 핵심 시간 모델](https://kafka.apache.org/41/streams/core-concepts/), [윈도우 DSL](https://kafka.apache.org/41/streams/developer-guide/dsl-api/), [Processor 시간 콜백](https://kafka.apache.org/41/streams/developer-guide/processor-api/).
