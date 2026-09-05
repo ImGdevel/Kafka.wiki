@@ -53,6 +53,6 @@
 
 ## 2026-09-06 CloudEvents 확장
 
-- [확장 계획](cloudevents-plan)에 따라 단일 소개를 [주제별 문서 인덱스](kafka-cloudevents)로 확장했다.
+- 단일 소개를 [주제별 문서 인덱스](kafka-cloudevents)로 확장했다.
 - 속성·포맷·Kafka·SDK·Spring·HTTP·확장·필터·스키마·복구·운영·외부 연동을 분리했다.
 - [검증 실습](cloudevents-labs)에 SDK 성공·실패 17개 검사와 HTTP/Kafka 왕복 결과를 기록했다.

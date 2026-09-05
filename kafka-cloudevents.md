@@ -49,9 +49,8 @@
 - [보안과 관측](cloudevents-security-observability)
 - [외부 시스템 연동](cloudevents-ecosystem)
 
-## 계획과 검증
+## 검증
 
-- [문서 확장 계획](cloudevents-plan)
 - [검증 실습](cloudevents-labs)
 - [Wiki 문서 구조](wiki-structure)
 
