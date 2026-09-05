@@ -1,5 +1,7 @@
 # Kafka Streams 입문
 
+심화 문서: [시간·조인·상태 복구](kafka-streams-deep-dive)
+
 Kafka Streams는 컨슈머 코드에서 직접 상태/윈도우/조인을 조립하지 않고, 토폴로지로 스트림 처리를 구성하는 라이브러리다.
 
 현재 이 저장소에는 Streams 모듈이 기본 포함되어 있지 않다.

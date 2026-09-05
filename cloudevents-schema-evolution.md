@@ -1,5 +1,7 @@
 # CloudEvents 스키마와 버전 변경
 
+연동 문서: [Registry 등록과 호환성](schema-registry), [AsyncAPI 메시지 계약](asyncapi-kafka-contract)
+
 상위 문서: [CloudEvents 문서 인덱스](kafka-cloudevents)
 
 기준: CloudEvents 1.0.2와 Primer · 확인일: 2026-09-06

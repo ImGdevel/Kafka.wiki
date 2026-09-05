@@ -62,6 +62,7 @@
 
 ## 트랜잭션과 오류 처리
 
+- [DLT 도착 이후 복구 운영](dlt-recovery)
 - [Transactions](spring-kafka-transactions)
 - [Exactly Once Semantics](spring-kafka-exactly-once-semantics)
 - [Handling Exceptions](spring-kafka-handling-exceptions)

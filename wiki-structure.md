@@ -19,6 +19,10 @@
 - Kafka 트랜잭션: 보장과 내부 동작 / Java API와 설정 / Spring과 외부 시스템 / 운영과 검증.
 - Spring Kafka: 연결과 발행 / 수신 / 컨테이너 / 변환 / 트랜잭션 / 오류와 재시도.
 - CloudEvents: 표준과 데이터 / Kafka와 Spring / 라우팅과 운영 / 검증.
+- DLT 복구: 재투입 / 업무 상태와 순서 / 부하와 격리 / 보존과 지표.
+- Schema Registry: 등록과 SerDes / 호환성과 배포.
+- Streams 심화: 시간과 윈도우 / 조인과 상태 복구.
+- Debezium CDC 복구와 AsyncAPI 계약은 단독 문서로 유지한다.
 - 책: 장별 인덱스 → 절별 메모와 실습.
 - 알림 시스템: 공통 아키텍처 → 단계별 설계 → 클러스터 장애·검증 결과.
 

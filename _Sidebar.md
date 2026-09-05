@@ -34,6 +34,28 @@
 - [필터링과 CESQL](cloudevents-routing)
 - [검증 실습](cloudevents-labs)
 
+## DLT 복구 운영
+
+- [전체 목차](dlt-recovery)
+- [선별 재투입](dlt-redrive)
+- [재실행과 순서 복구](dlt-replay-safety)
+- [부하와 격리](dlt-recovery-capacity)
+- [헤더와 보존](dlt-recovery-lifecycle)
+
+## 이벤트 계약
+
+- [Schema Registry 목차](schema-registry)
+- [등록과 SerDes](schema-registry-serdes)
+- [호환성과 배포](schema-registry-evolution)
+- [AsyncAPI](asyncapi-kafka-contract)
+
+## 스트림 처리와 CDC
+
+- [Streams 심화 목차](kafka-streams-deep-dive)
+- [시간과 윈도우](streams-time-windows)
+- [조인과 상태 복구](streams-joins-state)
+- [Debezium CDC와 복구](debezium-cdc-recovery)
+
 ## 책과 실습
 
 - [카프카 핵심 가이드](book-kafka-core-guide)

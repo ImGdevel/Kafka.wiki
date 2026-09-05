@@ -88,6 +88,7 @@ DLT는 replay 자체를 자동으로 안전하게 만드는 기능이 아니다.
 
 ## 연결 문서
 
+- [DLT 도착 이후 복구 운영](dlt-recovery)
 - [리스너와 offset 처리](transaction-spring-container)
 - [Producer 경계와 cache](transaction-spring-producer)
 - [DB 중복 방지와 Outbox](transaction-database-outbox)

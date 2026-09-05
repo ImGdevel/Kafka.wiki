@@ -1,5 +1,7 @@
 # Kafka Connect 입문
 
+심화 문서: [Debezium CDC와 복구](debezium-cdc-recovery)
+
 Kafka Connect는 외부 시스템과 Kafka 사이의 데이터 이동을 “코드 작성”보다 “연결 파이프라인 운영” 관점에서 다룰 때 선택하는 도구다.
 
 이 저장소 기준으로는 아직 Connect를 상시 운영하지 않는다.
