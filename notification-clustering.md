@@ -188,5 +188,4 @@ docker exec kafka-kafka-1-1 /opt/kafka/bin/kafka-consumer-groups.sh \
 
 - [ZooKeeper vs KRaft](kafka-zookeeper-vs-kraft)
 - [클러스터 시나리오 테스트 결과](notification-clustering-test-results)
-- [notification-producer-app 4단계 설계](notification-phase-4-design)
-- [notification-producer-app 4단계 아키텍처](notification-phase-4-architecture)
+- [알림 시스템 설계와 실습 인덱스](notification-index)

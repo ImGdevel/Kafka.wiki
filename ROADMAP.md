@@ -4,37 +4,10 @@
 
 <br />
 
-## 문서 축
+## 문서 구조
 
-기초 축:
-- [Kafka 개요](overview)
-- [핵심 개념: 토픽/파티션/복제/오프셋](core-concepts)
-- [Producer 기초](producer)
-- [Consumer 기초](consumer)
-- [직렬화/역직렬화](serialization)
-
-처리 보장 축:
-- [오프셋 커밋 전략](offset-commit-strategies)
-- [컨슈머 리밸런싱](consumer-rebalancing)
-- [오프셋 커밋/재처리 + 에러 핸들링(DLT)](error-handling-ack-dlt)
-- [멱등 프로듀서 & EOS 트랜잭션](idempotent-producer-exactly-once)
-
-운영 축:
-- [Consumer Lag 모니터링](monitoring-consumer-lag)
-- [성능 튜닝](performance-tuning)
-- [복제와 ISR](replication-isr)
-- [로그 컴팩션](log-compaction)
-
-확장/비교 축:
-- [Kafka Streams 입문](kafka-streams-intro)
-- [Kafka Connect 입문](kafka-connect-intro)
-- [Redis Streams vs Kafka](redis-streams-vs-kafka)
-
-프로젝트 맥락 축:
-- [이 프로젝트의 Spring Kafka 코드 읽기](spring-kafka-in-this-project)
-- [로컬 실행 가이드](local-dev-docker-kraft)
-
-<br />
+- [전체 문서 인덱스](README)
+- [문서 구조와 인덱스 기준](wiki-structure)
 
 ## 우선 보강 대상
 
@@ -69,4 +42,11 @@
 
 - [Home](Home)
 - [README](README)
-- [GitHub Wiki](https://github.com/ImGdevel/spring_kafka/wiki)
+- [GitHub Wiki](https://github.com/ImGdevel/Kafka/wiki)
+
+## 2026-09-06 탐색 구조 정리
+
+- Home을 네 영역으로 정리하고 사이드바 분류 순서를 맞췄다.
+- Kafka·Spring Kafka·책·알림 시스템을 주제별 인덱스로 연결했다.
+- 책 페이지를 루트로 옮기고 장별 목차와 실습에 고유 slug를 부여했다.
+- 기존 절 페이지 이름과 본문을 유지하고 폴더 상대 링크를 Wiki slug로 바꿨다.
