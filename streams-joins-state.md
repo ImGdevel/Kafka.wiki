@@ -48,4 +48,6 @@ Stream–Stream의 left/outer join은 창과 grace, 사용하는 API에 따라 �
 
 [시간과 조인 검증 실습](streams-time-join-labs)에는 비버전 Stream–Table left join과 Table–Table 기본 키 inner join의 실행 결과가 있다. 테이블 갱신만으로 과거 stream 결과가 재발행되지 않는 동작, 양쪽 테이블 갱신과 tombstone 전파를 확인했다. 파티션 배치와 상태 복원은 미검증이다.
 
+[상태 복구 브로커 실습](streams-state-restore-labs)은 별도의 키별 count 토폴로지로 복원을 확인한다. 정상 종료 후 같은 application.id와 빈 state.dir에서 changelog를 읽어 상태를 복구하고 후속 집계를 이어갔다. 조인 저장소 자체의 복원이나 다중 인스턴스 task 이동을 검증한 것은 아니다.
+
 근거: [조인 DSL](https://kafka.apache.org/41/streams/developer-guide/dsl-api/), [Streams 아키텍처](https://kafka.apache.org/41/streams/architecture/), [Interactive Queries](https://kafka.apache.org/41/streams/developer-guide/interactive-queries/).

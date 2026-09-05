@@ -57,6 +57,7 @@
 - [시간과 윈도우](streams-time-windows)
 - [조인과 상태 복구](streams-joins-state)
 - [시간과 조인 검증 실습](streams-time-join-labs)
+- [상태 복구 브로커 실습](streams-state-restore-labs)
 - [Debezium CDC와 복구](debezium-cdc-recovery)
 
 ## 책과 실습
