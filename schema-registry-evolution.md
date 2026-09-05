@@ -13,6 +13,8 @@
 
 장기간 DLT와 과거 데이터를 다시 읽어야 한다면 직전 버전과의 검사만으로 충분한지 확인한다. 구조 호환성은 업무 의미·성능·검증 규칙의 호환성을 보장하지 않는다.
 
+[실제 Registry 검사](schema-registry-labs)에서 string 필드 제거 후 같은 이름의 int 필드를 default와 함께 추가하는 이력을 사용했다. 직전 버전 기준 BACKWARD 등록은 성공했지만 가장 오래된 writer와는 호환되지 않았고, BACKWARD_TRANSITIVE 등록은 거절됐다.
+
 ## Avro 필드 추가
 
 [등록 예제](schema-registry-serdes)에 다음 필드를 추가한다고 하자.
@@ -49,6 +51,8 @@ latest 대상 검사를 과거 모든 버전 검사와 동일하게 취급하지
 | 현재 버전 | 현재 버전 | 정상 왕복과 업무 검증 |
 
 등록 거절, consumer 해석 실패, 업무 검증 실패를 서로 다른 오류로 기록한다. Registry 장애를 데이터 자체의 영구 오류로 분류하지 않는다.
+
+[Avro 실습](schema-registry-labs)은 구 writer→신 reader, 신 writer→구 reader, 비호환 reader 실패와 HTTP 409 등록 거절을 실행했다. 업무 검증과 실제 배포 전환은 포함하지 않는다.
 
 ## 보존과 삭제
 

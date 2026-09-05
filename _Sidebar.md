@@ -48,6 +48,7 @@
 - [Schema Registry 목차](schema-registry)
 - [등록과 SerDes](schema-registry-serdes)
 - [호환성과 배포](schema-registry-evolution)
+- [Registry와 Avro 실습](schema-registry-labs)
 - [AsyncAPI](asyncapi-kafka-contract)
 
 ## 스트림 처리와 CDC

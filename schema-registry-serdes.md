@@ -52,6 +52,8 @@ Confluent의 일반적인 payload prefix 방식은 식별 바이트와 schema ID
 
 Avro는 GenericRecord 또는 생성한 SpecificRecord, Protobuf는 해당 메시지와 schema reference, JSON Schema는 JSON 데이터와 스키마 검증을 함께 다룬다. 세 포맷의 호환성 규칙과 반환 타입이 같지는 않다.
 
+기본 Generic Avro reader는 writer schema로 읽으며 Registry의 latest를 자동 적용하지 않는다. 후속 [실습](schema-registry-labs)에서 v2를 등록해도 v1 바이트의 기본 읽기 결과에는 새 필드가 없었고, 명시적 v2 reader를 전달해야 default가 적용되는 것을 확인했다.
+
 ## Spring 연동
 
 ProducerFactory와 ConsumerFactory의 key/value serializer·deserializer 및 schema.registry.url을 맞춘다. 인증 설정은 Kafka broker 접속과 Registry 접속을 각각 확인한다. 클래스 이름만 교체해도 기존 String payload가 자동으로 Avro record로 바뀌지는 않는다.
@@ -66,6 +68,6 @@ DLT로 raw bytes를 보내는 경로는 정상 Avro serializer 경로와 구분�
 - raw bytes DLT를 복원하고 원래 event ID를 확인한다.
 - 다른 환경으로 이전할 때 ID와 schema의 매핑을 검증한다.
 
-이 항목은 미실행 연동 검사다.
+후속 [실습](schema-registry-labs)에서 ID 조회·Avro 왕복·실제 Kafka 바이트 보존을 검증했다. Registry 장애와 cache, 실제 DLT 라우팅, 환경 간 ID 이전은 미검증이다. 위 PowerShell 예제 자체 대신 실습의 Java HTTP 클라이언트로 등록 API를 실행했다.
 
 근거: [SerDes와 subject 전략](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html), [Registry REST API](https://docs.confluent.io/platform/current/schema-registry/develop/api.html).

@@ -8,6 +8,7 @@ CloudEvents의 dataschema 설명에서 이어서, 실제 스키마 등록·직�
 
 - [등록과 SerDes 연동](schema-registry-serdes)
 - [호환성과 배포·DLT 복구](schema-registry-evolution)
+- [실제 Registry와 Avro 검증](schema-registry-labs)
 
 ## 책임 구분
 
@@ -27,6 +28,6 @@ CloudEvents의 dataschema 설명에서 이어서, 실제 스키마 등록·직�
 - [Spring 직렬화와 변환](spring-kafka-serialization-deserialization-message-conversion)
 - [재실행 안전성](dlt-replay-safety)
 
-예제는 독립 Registry 인스턴스에 적용할 문서 예시다. 현재 프로젝트의 의존성·serializer를 변경하거나 실제 Registry 연동 시험을 수행하지 않았다.
+후속 [실습](schema-registry-labs)은 Confluent Schema Registry 8.3.1과 Kafka 4.1.2에서 등록·호환성·Avro 왕복·Kafka 바이트 전송 21개 검사를 실행했다. 현재 프로젝트의 의존성·serializer는 변경하지 않았으며 Spring·다른 schema 포맷·운영 장애는 별도 검증 범위다.
 
 근거: [Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html).
